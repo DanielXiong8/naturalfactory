@@ -1,0 +1,550 @@
+/* 自然工厂 · 核心模拟
+ * 64×64 网格 / 12 地区 / 两物种 / 资源 / 稳定度 / EP
+ */
+(function () {
+  const NF = (window.NF = window.NF || {});
+
+  NF.GRID = 64;
+  NF.CELLS = NF.GRID * NF.GRID;
+  NF.MAX_TICKS = 600;
+  NF.TICK_MS = 200;
+  NF.REGION_COLS = 4;
+  NF.REGION_ROWS = 3;
+  NF.REGIONS = NF.REGION_COLS * NF.REGION_ROWS;
+  NF.COL_EDGES = [0, 16, 32, 48, 64];
+  NF.ROW_EDGES = [0, 21, 42, 64];
+
+  NF.REGION_NAMES = [
+    "北原", "北岭", "北泽", "北林",
+    "西丘", "中央", "东谷", "东岸",
+    "南沙", "南野", "南湖", "南湾"
+  ];
+  NF.CLIMATES = [
+    "cold", "cold", "temperate", "humid",
+    "arid", "temperate", "humid", "temperate",
+    "hot", "hot", "hot", "humid"
+  ];
+  NF.CLIMATE_CN = { cold: "寒冷", temperate: "温和", hot: "炎热", arid: "干旱", humid: "湿润" };
+
+  NF.regionOf = function (x, y) {
+    let col = 0, row = 0;
+    while (col < NF.REGION_COLS - 1 && x >= NF.COL_EDGES[col + 1]) col++;
+    while (row < NF.REGION_ROWS - 1 && y >= NF.ROW_EDGES[row + 1]) row++;
+    return row * NF.REGION_COLS + col;
+  };
+
+  NF.regionBounds = function (id) {
+    const col = id % NF.REGION_COLS;
+    const row = Math.floor(id / NF.REGION_COLS);
+    return {
+      x0: NF.COL_EDGES[col],
+      y0: NF.ROW_EDGES[row],
+      x1: NF.COL_EDGES[col + 1],
+      y1: NF.ROW_EDGES[row + 1]
+    };
+  };
+
+  NF.regionAtCell = function (i) {
+    const x = i % NF.GRID;
+    const y = Math.floor(i / NF.GRID);
+    return NF.regionOf(x, y);
+  };
+
+  NF.mulberry32 = function (seed) {
+    let t = seed >>> 0;
+    return function () {
+      t += 0x6D2B79F5;
+      let r = Math.imul(t ^ (t >>> 15), 1 | t);
+      r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+      return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  NF.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  NF.createWorld = function (opts) {
+    opts = opts || {};
+    const rng = NF.mulberry32((opts.seed || Date.now()) >>> 0);
+    const sim = {
+      mode: opts.mode || "single",
+      seed: opts.seed || 1,
+      rng,
+      tick: 0,
+      maxTicks: opts.maxTicks || NF.MAX_TICKS,
+      startRegion: opts.startRegion != null ? opts.startRegion : 5,
+      distribution: opts.distribution || "uniform",
+      R: new Float32Array(NF.CELLS),
+      A: new Float32Array(NF.CELLS),
+      B: new Float32Array(NF.CELLS),
+      regionId: new Int8Array(NF.CELLS),
+      regions: [],
+      bubbles: [],
+      news: [],
+      history: [],
+      trace: [],
+      epA: 12,
+      epB: 12,
+      evolvedA: new Set(),
+      evolvedB: new Set(),
+      statsA: null,
+      statsB: null,
+      totalA0: 0,
+      totalB0: 0,
+      capA: null,
+      capB: null,
+      winner: null,
+      over: false,
+      speed: 1,
+      paused: false,
+      actionsA: 0,
+      actionsB: 0,
+      cooperation: 0,
+      poison: 0
+    };
+
+    for (let y = 0; y < NF.GRID; y++) {
+      for (let x = 0; x < NF.GRID; x++) {
+        const i = y * NF.GRID + x;
+        sim.regionId[i] = NF.regionOf(x, y);
+      }
+    }
+
+    // 资源分布（总量归一化到均值 0.5）
+    const R = sim.R;
+    if (sim.distribution === "uniform") {
+      R.fill(0.5);
+    } else if (sim.distribution === "gradient") {
+      for (let y = 0; y < NF.GRID; y++) {
+        for (let x = 0; x < NF.GRID; x++) {
+          R[y * NF.GRID + x] = 0.18 + 0.64 * (x / (NF.GRID - 1));
+        }
+      }
+    } else if (sim.distribution === "patch") {
+      const centers = [];
+      for (let k = 0; k < 7; k++) centers.push([rng() * 64, rng() * 64, 8 + rng() * 8]);
+      for (let y = 0; y < NF.GRID; y++) {
+        for (let x = 0; x < NF.GRID; x++) {
+          let v = 0;
+          for (const c of centers) {
+            const dx = x - c[0], dy = y - c[1];
+            v += Math.exp(-(dx * dx + dy * dy) / (2 * c[2] * c[2]));
+          }
+          R[y * NF.GRID + x] = v;
+        }
+      }
+    } else { // random
+      for (let i = 0; i < NF.CELLS; i++) R[i] = 0.1 + rng() * 0.8;
+    }
+    // 归一化到均值 0.5
+    let sum = 0;
+    for (let i = 0; i < NF.CELLS; i++) sum += R[i];
+    const mean = sum / NF.CELLS || 1;
+    for (let i = 0; i < NF.CELLS; i++) R[i] = NF.clamp(R[i] * 0.5 / mean, 0.05, 1.0);
+
+    // 地区
+    for (let id = 0; id < NF.REGIONS; id++) {
+      const b = NF.regionBounds(id);
+      sim.regions.push({
+        id,
+        name: NF.REGION_NAMES[id],
+        climate: NF.CLIMATES[id],
+        x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1,
+        stability: 0,
+        collapsed: false,
+        closed: 0,
+        drought: 0,
+        protect: 0,
+        alert: 0,
+        reactStage: 0
+      });
+    }
+
+    // 播种 A：起点地区；B：另外 3 个地区
+    const seedInRegion = (arr, id, p, val) => {
+      const b = NF.regionBounds(id);
+      for (let y = b.y0; y < b.y1; y++) {
+        for (let x = b.x0; x < b.x1; x++) {
+          if (rng() < p) arr[y * NF.GRID + x] = val;
+        }
+      }
+    };
+    seedInRegion(sim.A, sim.startRegion, 0.38, 0.38);
+    const other = [];
+    for (let id = 0; id < NF.REGIONS; id++) if (id !== sim.startRegion) other.push(id);
+    // 单区播种：A、B 初始总量近似相等，避免 B 一开局 3 倍优势
+    if (other.length) {
+      const idx = Math.floor(rng() * other.length);
+      const id = other.splice(idx, 1)[0];
+      seedInRegion(sim.B, id, 0.38, 0.38);
+      sim.startRegionB = id;
+    }
+
+    sim.totalA0 = sumArr(sim.A);
+    sim.totalB0 = sumArr(sim.B);
+    NF.recalc(sim, "A");
+    NF.recalc(sim, "B");
+    NF.pushNews(sim, "物种 A 在 " + sim.regions[sim.startRegion].name + " 定殖；B 已在其他地区出现。");
+    NF.pushNews(sim, "目标：压制 B 或撑到终局；稳定度 100% 会被地区抑制。");
+    return sim;
+  };
+
+  function sumArr(arr) {
+    let s = 0;
+    for (let i = 0; i < arr.length; i++) s += arr[i];
+    return s;
+  }
+  NF.sumArr = sumArr;
+
+  NF.pushNews = function (sim, text) {
+    sim.news.unshift({ tick: sim.tick, text });
+    if (sim.news.length > 30) sim.news.pop();
+    if (sim.news.length > 8) sim.news.length = 8;
+  };
+
+  NF.regionCells = function (id) {
+    const b = NF.regionBounds(id);
+    const out = [];
+    for (let y = b.y0; y < b.y1; y++) {
+      for (let x = b.x0; x < b.x1; x++) out.push(y * NF.GRID + x);
+    }
+    return out;
+  };
+
+  NF.regionSums = function (sim, id) {
+    const b = NF.regionBounds(id);
+    let a = 0, bb = 0, r = 0, n = 0;
+    for (let y = b.y0; y < b.y1; y++) {
+      for (let x = b.x0; x < b.x1; x++) {
+        const i = y * NF.GRID + x;
+        a += sim.A[i]; bb += sim.B[i]; r += sim.R[i]; n++;
+      }
+    }
+    return { a: a / n, b: bb / n, r: r / n, n };
+  };
+
+  NF.total = function (sim) {
+    let a = 0, b = 0, r = 0;
+    for (let i = 0; i < NF.CELLS; i++) { a += sim.A[i]; b += sim.B[i]; r += sim.R[i]; }
+    return { a, b, r, avgR: r / NF.CELLS };
+  };
+
+  NF.stats = function (sim) {
+    const t = NF.total(sim);
+    let s = 0;
+    for (const reg of sim.regions) s += reg.stability;
+    return {
+      totalA: t.a,
+      totalB: t.b,
+      avgR: t.avgR,
+      avgS: s / NF.REGIONS,
+      epA: sim.epA,
+      epB: sim.epB,
+      colonA: sim.statsA.colon,
+      compA: sim.statsA.comp,
+      consA: sim.statsA.cons,
+      spreadA: sim.statsA.spread,
+      resistA: sim.statsA.resist
+    };
+  };
+
+  NF.score = function (sim, side) {
+    const t = NF.total(sim);
+    let s = 0;
+    for (const reg of sim.regions) s += reg.stability;
+    const avgS = s / NF.REGIONS;
+    const own = side === "A" ? t.a : t.b;
+    const opp = side === "A" ? t.b : t.a;
+    const total = own + opp + 1e-9;
+    return Math.min(100, Math.round(
+      (own / (NF.CELLS * 0.5)) * 55 +
+      (1 - avgS) * 20 +
+      (t.avgR) * 15 +
+      (own / total) * 10
+    ));
+  };
+
+  NF.tick = function (sim) {
+    if (sim.over) return;
+    sim.tick++;
+    const tick = sim.tick;
+    const G = NF.GRID;
+
+    // 事件计时
+    for (const reg of sim.regions) {
+      if (reg.closed > 0) reg.closed--;
+      if (reg.drought > 0) reg.drought--;
+      if (reg.protect > 0) reg.protect--;
+      if (reg.cull > 0) reg.cull--;
+      if (reg.coop > 0) reg.coop--;
+    }
+
+    // 资源再生 + 消耗
+    for (let i = 0; i < NF.CELLS; i++) {
+      const reg = sim.regions[sim.regionId[i]];
+      const regen = 0.0022 * (reg.drought > 0 ? 0.45 : 1) * (1 + 0.3 * (sim.distribution === "patch" ? 0 : 0));
+      let r = sim.R[i];
+      r += regen * r * (1 - r) + 0.00015 * (1 - r);
+      r -= 0.00045 * (sim.A[i] * sim.statsA.cons + sim.B[i] * sim.statsB.cons);
+      sim.R[i] = NF.clamp(r, 0, 1);
+    }
+
+    // 扩散（资源/物种；关闭走廊降低跨区扩散）
+    const tmpR = new Float32Array(NF.CELLS);
+    const tmpA = new Float32Array(NF.CELLS);
+    const tmpB = new Float32Array(NF.CELLS);
+    const D_R = 0.006, D_A = 0.10 * sim.statsA.spread, D_B = 0.10 * sim.statsB.spread;
+    for (let y = 0; y < G; y++) {
+      for (let x = 0; x < G; x++) {
+        const i = y * G + x;
+        const rid = sim.regionId[i];
+        let sr = 0, sa = 0, sb = 0, cnt = 0;
+        const nbs = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]];
+        for (const [nx, ny] of nbs) {
+          if (nx < 0 || ny < 0 || nx >= G || ny >= G) continue;
+          const j = ny * G + nx;
+          const nrid = sim.regionId[j];
+          if (nrid !== rid) {
+            const ra = sim.regions[rid], rb = sim.regions[nrid];
+            if (ra.closed > 0 || rb.closed > 0) continue;
+          }
+          sr += sim.R[j]; sa += sim.A[j]; sb += sim.B[j]; cnt++;
+        }
+        if (!cnt) { tmpR[i] = sim.R[i]; tmpA[i] = sim.A[i]; tmpB[i] = sim.B[i]; continue; }
+        tmpR[i] = sim.R[i] + D_R * (sr / cnt - sim.R[i]);
+        tmpA[i] = sim.A[i] + D_A * (sa / cnt - sim.A[i]);
+        tmpB[i] = sim.B[i] + D_B * (sb / cnt - sim.B[i]);
+      }
+    }
+    sim.R = tmpR; sim.A = tmpA; sim.B = tmpB;
+
+    // 生长 + 竞争
+    const rfBase = 0.25;
+    for (let i = 0; i < NF.CELLS; i++) {
+      const r = sim.R[i];
+      const rf = r / (r + rfBase);
+      const a = sim.A[i], b = sim.B[i];
+      const reg = sim.regions[sim.regionId[i]];
+      let ca = 1, cb = 1;
+      if (reg.climate === "cold") { ca += sim.statsA.cold; cb += sim.statsB.cold; }
+      if (reg.climate === "hot") { ca += sim.statsA.hot; cb += sim.statsB.hot; }
+      if (reg.climate === "arid") { ca += sim.statsA.arid; cb += sim.statsB.arid; }
+      if (reg.coop > 0) { ca += 0.10; cb += 0.10; }
+      if (reg.protect > 0) ca *= 0.85;
+      const alpha = 0.85 * sim.statsB.comp; // B 对 A 的压制
+      const beta = 0.85 * sim.statsA.comp + (sim.statsA.suppressB || 0); // A 对 B 的压制
+      const mortA = 0.0042 * (1 + (sim.statsA.mortality || 0));
+      const mortB = 0.0042 * (1 + (sim.statsB.mortality || 0));
+      const dA = a * (0.052 * sim.statsA.colon * ca * rf * (1 - (a + alpha * b)) - mortA);
+      const dB = b * (0.052 * sim.statsB.colon * cb * rf * (1 - (b + beta * a)) - mortB);
+      sim.A[i] = NF.clamp(a + dA - 0.00035 * sim.statsA.cons * a * b, 0, 1);
+      sim.B[i] = NF.clamp(b + dB - 0.00035 * sim.statsB.cons * a * b, 0, 1);
+    }
+
+    // 地区稳定度
+    for (const reg of sim.regions) {
+      if (reg.collapsed) {
+        // 崩溃地区持续压制 A
+        const cells = NF.regionCells(reg.id);
+        for (const i of cells) sim.A[i] *= 0.985;
+        continue;
+      }
+      const s = NF.regionSums(sim, reg.id);
+      const stabilityCut = NF.clamp(sim.statsA.stabilityResist || 0, 0, 0.6);
+      const pressure = (s.a * sim.statsA.comp * 1.6 + (1 - s.r) * 0.5) * (1 - stabilityCut);
+      const resist = sim.statsA.resist * 0.6;
+      reg.stability = NF.clamp(reg.stability + 0.0010 * pressure - 0.00045 * reg.stability - 0.00035 * resist * s.a, 0, 1.2);
+      reg.alert = reg.stability;
+      if (reg.stability >= 1) {
+        reg.collapsed = true;
+        NF.pushNews(sim, "【崩溃】" + reg.name + " 稳定度 100%，地区开始全面抑制 A。");
+      } else if (reg.stability > 0.8 && reg.reactStage < 3) {
+        reg.reactStage = 3;
+        reg.cull = 80;
+        const cells = NF.regionCells(reg.id);
+        const cull = 1 - 0.25 * (1 - (sim.statsA.cullResist || 0));
+        for (const i of cells) sim.A[i] *= cull;
+        NF.pushNews(sim, "【清除】" + reg.name + " 启动清除行动，A 局部减少 25%。");
+      } else if (reg.stability > 0.55 && reg.reactStage < 2) {
+        reg.reactStage = 2;
+        const cells = NF.regionCells(reg.id);
+        let added = 0;
+        for (const i of cells) {
+          if (sim.rng() < 0.18) { sim.B[i] = NF.clamp(sim.B[i] + 0.25, 0, 1); added++; }
+        }
+        NF.pushNews(sim, "【投放 B】" + reg.name + " 引入物种 B（" + added + " 格）。");
+      } else if (reg.stability > 0.3 && reg.reactStage < 1) {
+        reg.reactStage = 1;
+        reg.closed = 90;
+        NF.pushNews(sim, "【限流】" + reg.name + " 关闭走廊 90 tick，跨区扩散下降。");
+      }
+    }
+
+    // EP 自动收入 + 气泡
+    if (tick % 30 === 0) {
+      const t = NF.total(sim);
+      sim.epA += 1 + Math.floor(t.a * 0.04);
+      sim.epB += 1 + Math.floor(t.b * 0.03);
+    }
+    if (tick % 15 === 0 && sim.bubbles.length < 7) {
+      let x = Math.floor(sim.rng() * G), y = Math.floor(sim.rng() * G);
+      for (let k = 0; k < 12; k++) {
+        const xx = Math.floor(sim.rng() * G), yy = Math.floor(sim.rng() * G);
+        if (sim.A[yy * G + xx] > 0.05) { x = xx; y = yy; break; }
+      }
+      sim.bubbles.push({
+        x, y,
+        value: 1 + Math.floor(sim.rng() * 5),
+        life: 140,
+        phase: sim.rng() * 6.28
+      });
+    }
+    for (const b of sim.bubbles) b.life--;
+    sim.bubbles = sim.bubbles.filter(b => b.life > 0);
+
+    // B AI 偶尔进化
+    if (sim.mode === "single" && tick % 70 === 0) {
+      NF.tryAIEvolve(sim);
+    }
+
+    // 事件计时结束
+    sim.activeEvents = (sim.activeEvents || []).filter(ev => {
+      ev.remaining--;
+      return ev.remaining > 0;
+    });
+
+    // 历史曲线（每 5 tick）
+    if (tick % 5 === 0) {
+      const th = NF.total(sim);
+      let ssum = 0;
+      for (const reg of sim.regions) ssum += reg.stability;
+      sim.history.push({ tick, a: th.a, b: th.b, r: th.avgR, s: ssum / NF.REGIONS });
+      if (sim.history.length > 240) sim.history.shift();
+    }
+
+    // 胜负
+    const tot = NF.total(sim);
+    const collapsed = sim.regions.filter(r => r.collapsed).length;
+    if (tot.b < sim.totalB0 * 0.04 && tot.a > sim.totalA0 * 0.5) {
+      sim.over = true; sim.winner = "A";
+      NF.pushNews(sim, "【胜利】B 已被压制到 4% 以下，A 控制了栖息地。");
+    } else if (tot.a < sim.totalA0 * 0.04) {
+      sim.over = true; sim.winner = "B";
+      NF.pushNews(sim, "【失败】A 被压制到 4% 以下。");
+    } else if (collapsed >= NF.REGIONS) {
+      sim.over = true; sim.winner = "B";
+      NF.pushNews(sim, "【失败】所有地区稳定度崩溃，A 被全面抑制。");
+    } else if (tick >= sim.maxTicks) {
+      sim.over = true;
+      sim.winner = NF.score(sim, "A") >= NF.score(sim, "B") ? "A" : "B";
+      NF.pushNews(sim, "【终局】达到 " + sim.maxTicks + " tick，按种群/资源/稳定度评分。");
+    }
+  };
+
+  NF.tryAIEvolve = function (sim) {
+    // B 用同一套树；优先点可负担的节点
+    const avail = [];
+    for (const tree of NF.TREES) {
+      for (const node of tree.nodes) {
+        if (sim.evolvedB.has(node.id)) continue;
+        if (node.req && !sim.evolvedB.has(node.req)) continue;
+        const cost = NF.nodeCost(sim, "B", node);
+        if (sim.epB >= cost) avail.push(node);
+      }
+    }
+    if (avail.length) {
+      const node = avail[Math.floor(sim.rng() * avail.length)];
+      NF.evolveNode(sim, "B", node.id, true);
+    }
+  };
+
+  NF.clickBubble = function (sim, x, y, radius) {
+    radius = radius || 1.8;
+    for (let k = 0; k < sim.bubbles.length; k++) {
+      const b = sim.bubbles[k];
+      if (Math.abs(b.x - x) <= radius && Math.abs(b.y - y) <= radius) {
+        sim.epA += b.value;
+        sim.bubbles.splice(k, 1);
+        return b.value;
+      }
+    }
+    return 0;
+  };
+
+  NF.applyDrought = function (sim, regionIds, duration) {
+    for (const id of regionIds) sim.regions[id].drought = Math.max(sim.regions[id].drought, duration);
+    NF.pushNews(sim, "【环境】" + regionIds.map(i => sim.regions[i].name).join("、") + " 干旱 " + duration + " tick。");
+  };
+
+  NF.applyClose = function (sim, regionIds, duration) {
+    for (const id of regionIds) sim.regions[id].closed = Math.max(sim.regions[id].closed, duration);
+    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 关闭走廊 " + duration + " tick。");
+  };
+
+  NF.applyIntroduceB = function (sim, regionIds, amount) {
+    for (const id of regionIds) {
+      const cells = NF.regionCells(id);
+      for (const i of cells) if (sim.rng() < 0.18) sim.B[i] = NF.clamp(sim.B[i] + amount, 0, 1);
+    }
+    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 投放物种 B。");
+  };
+
+  NF.applyProtect = function (sim, regionIds, stability) {
+    for (const id of regionIds) {
+      const reg = sim.regions[id];
+      reg.stability = NF.clamp(reg.stability + stability, 0, 1.2);
+      reg.protect = 60;
+    }
+    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 启动保护区，稳定度 +" + Math.round(stability * 100) + "%。");
+  };
+
+  NF.applyCull = function (sim, regionIds, fraction) {
+    for (const id of regionIds) {
+      const cells = NF.regionCells(id);
+      const eff = fraction * (1 - (sim.statsA.cullResist || 0));
+      for (const i of cells) sim.A[i] *= (1 - eff);
+    }
+    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 清除 A 种群 " + Math.round(fraction * 100) + "%。");
+  };
+
+  NF.applyResourceShift = function (sim, pattern, strength) {
+    const R = sim.R;
+    if (pattern === "center") {
+      for (let y = 0; y < NF.GRID; y++) {
+        for (let x = 0; x < NF.GRID; x++) {
+          const dx = (x - 31.5) / 32, dy = (y - 31.5) / 32;
+          const d = Math.sqrt(dx * dx + dy * dy);
+          const f = Math.exp(-d * d * 3);
+          sim.R[y * NF.GRID + x] = NF.clamp(0.15 + 0.7 * f * strength + 0.1, 0.05, 1);
+        }
+      }
+    } else {
+      // 均匀化：向 0.5 拉
+      for (let i = 0; i < NF.CELLS; i++) sim.R[i] = NF.clamp(sim.R[i] * (1 - strength) + 0.5 * strength, 0.05, 1);
+    }
+    NF.pushNews(sim, "【环境】资源向" + (pattern === "center" ? "中央" : "均匀") + "重新分布。");
+  };
+
+  NF.applyPoison = function (sim, targetSide, regionIds, intensity) {
+    // 对 targetSide 的物种投毒：削弱其生物量、推高地区稳定度
+    const arr = targetSide === "A" ? sim.A : sim.B;
+    for (const id of regionIds) {
+      const reg = sim.regions[id];
+      reg.stability = NF.clamp(reg.stability + intensity * 0.3, 0, 1.2);
+      const cells = NF.regionCells(id);
+      for (const i of cells) arr[i] *= (1 - intensity * 0.25);
+    }
+    sim.poison++;
+    NF.pushNews(sim, "【投毒】对 " + targetSide + " 的地区投放毒物，稳定度上升。");
+  };
+
+  NF.applyCooperation = function (sim, regionIds, benefit, duration) {
+    sim.cooperation++;
+    for (const id of regionIds) {
+      const reg = sim.regions[id];
+      reg.protect = Math.max(reg.protect, 0);
+      reg.coop = Math.max(reg.coop || 0, duration);
+    }
+    NF.pushNews(sim, "【合作】在 " + regionIds.map(i => sim.regions[i].name).join("、") + " 共享资源 " + duration + " tick。");
+  };
+
+})();

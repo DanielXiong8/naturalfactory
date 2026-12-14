@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>自然工厂 · 空间种群竞争</title>
+<style>
+:root{
+  --bg:#07111d; --panel:#0e1b2c; --panel2:#12243a; --line:#2b4a6b; --line2:#3d6288;
+  --text:#e8f1f2; --muted:#8fa7c4; --teal:#4ec9b0; --amber:#f2c14e; --coral:#e76f51;
+  --violet:#b58cff; --green:#7bd88f; --red:#ff6b6b; --blue:#6fb1ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:radial-gradient(circle at 50% 0%,#12233d,#07111d 60%,#04080e);color:var(--text);font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif;min-height:100%;overflow:hidden}
+body{display:flex;align-items:center;justify-content:center}
+#stage{position:relative;width:1000px;height:700px;background:var(--bg);border:4px solid var(--line);box-shadow:0 0 0 4px #04080e,0 24px 80px rgba(0,0,0,.7);transform-origin:center center;overflow:hidden}
+canvas{display:block;image-rendering:pixelated}
+#top{position:absolute;left:0;top:0;width:1000px;height:58px;display:flex;align-items:center;gap:10px;padding:0 14px;background:linear-gradient(#13263d,#0d1a2b);border-bottom:3px solid var(--line2);z-index:5}
+#top .logo{font-family:"Courier New",monospace;font-weight:900;letter-spacing:2px;font-size:20px;color:var(--teal);text-shadow:2px 2px 0 #03222a}
+.chip{font-family:"Courier New",monospace;font-size:12px;color:var(--muted);background:#081321;border:2px solid var(--line);padding:4px 8px;white-space:nowrap}
+.chip b{color:var(--text);font-size:13px}
+.spacer{flex:1}
+button{font-family:"Microsoft YaHei",sans-serif;font-size:12.5px;color:var(--text);background:#1a2c45;border:2px solid var(--line2);padding:6px 11px;cursor:pointer;box-shadow:inset -2px -2px 0 #081321,inset 2px 2px 0 #2f5378;user-select:none}
+button:hover{background:#233c5c}
+button:active{transform:translate(1px,1px);box-shadow:inset 2px 2px 0 #081321}
+button.primary{background:#1c5a50;border-color:#4ec9b0;color:#eafffb;box-shadow:inset -2px -2px 0 #0a2a25,inset 2px 2px 0 #7be0cf}
+button.primary:hover{background:#267467}
+button.warn{background:#5a2b24;border-color:#e76f51}
+button:disabled{opacity:.4;cursor:not-allowed}
+select{background:#081321;color:var(--text);border:2px solid var(--line);padding:4px 6px;font-family:"Microsoft YaHei";font-size:12px}
+#main{position:absolute;left:0;top:58px;width:1000px;height:558px;display:flex;gap:10px;padding:10px}
+#mapWrap{position:relative;width:544px;height:544px;background:#06101b;border:3px solid var(--line2);box-shadow:inset 0 0 0 2px #04080e}
+#map{width:544px;height:544px;cursor:crosshair}
+#panel{flex:1;background:var(--panel);border:3px solid var(--line2);box-shadow:inset 0 0 0 2px #04080e;padding:10px 12px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+#panel h2{margin:0;font-size:14px;color:var(--teal);letter-spacing:1px}
+#panel .sub{font-size:11px;color:var(--muted)}
+.bar{height:14px;background:#081321;border:2px solid var(--line);position:relative}
+.bar > i{display:block;height:100%;background:var(--teal);width:0}
+.bar.amber > i{background:var(--amber)}
+.bar.coral > i{background:var(--coral)}
+.bar.violet > i{background:var(--violet)}
+.bar .lab{position:absolute;right:4px;top:-1px;font-family:"Courier New",monospace;font-size:10px;color:#e8f1f2}
+.row{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}
+.row b{color:var(--text);font-family:"Courier New",monospace}
+#regions{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;font-size:11px;color:var(--muted)}
+#regions .rg{display:flex;justify-content:space-between;gap:4px;border-bottom:1px dotted #1e3550;padding:2px 0}
+#regions .rg span:last-child{font-family:"Courier New",monospace;color:var(--text)}
+#news{flex:1;overflow:hidden;font-size:11px;line-height:1.5;color:#cfe0ef}
+#news div{padding:1px 0;border-bottom:1px dotted #1b3048}
+#news div:first-child{color:var(--amber)}
+#bottom{position:absolute;left:0;bottom:0;width:1000px;height:84px;display:flex;align-items:center;gap:8px;padding:0 14px;background:linear-gradient(#0d1a2b,#081321);border-top:3px solid var(--line2);z-index:5}
+#hint{font-size:11.5px;color:var(--muted);line-height:1.5;flex:1}
+#overlay{position:absolute;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(3,8,15,.76);backdrop-filter:blur(2px)}
+#overlay.hidden{display:none}
+.modal{width:680px;max-width:94%;max-height:88%;overflow:auto;background:#0d1a2b;border:4px solid var(--line2);box-shadow:0 0 0 4px #04080e,0 20px 60px rgba(0,0,0,.7);padding:18px 20px}
+.modal h2{margin:0 0 8px;font-family:"Courier New",monospace;font-size:21px;color:var(--teal);letter-spacing:1px}
+.modal p,.modal li{font-size:12.5px;line-height:1.7;color:#d8e6f2}
+.modal .small{font-size:11px;color:var(--muted);line-height:1.6}
+.modal .row{margin-top:10px;flex-wrap:wrap}
+.choice{display:block;width:100%;text-align:left;margin:5px 0;padding:8px 10px;background:#0a1524;border:2px solid var(--line)}
+.choice:hover{border-color:var(--teal);background:#10233a}
+.choice .who{font-size:13px;color:var(--text)}
+.choice .meta{font-size:11px;color:var(--muted);font-family:"Courier New",monospace}
+.tag{display:inline-block;font-family:"Courier New",monospace;font-size:10px;padding:1px 5px;border:2px solid var(--line);color:var(--muted);background:#081321;margin-right:4px}
+.tag.teal{color:var(--teal);border-color:#2f7d70}.tag.amber{color:var(--amber);border-color:#8a6a24}.tag.coral{color:var(--coral);border-color:#8a3b2b}.tag.violet{color:var(--violet);border-color:#5a3f8a}
+#start{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#12294a,#07111d 62%,#04080e)}
+#start.hidden{display:none}
+#start .logo{font-family:"Courier New",monospace;font-weight:900;font-size:58px;letter-spacing:6px;color:var(--teal);text-shadow:4px 4px 0 #03222a,8px 8px 0 #02070d}
+#start .sub{margin-top:6px;font-size:14px;color:var(--amber);letter-spacing:3px}
+#start .tagline{margin-top:12px;font-size:12.5px;color:var(--muted);line-height:1.7;text-align:center}
+#start .menu{margin-top:26px;display:flex;flex-direction:column;gap:10px;width:300px}
+#start .menu button{font-size:14px;padding:10px 14px}
+#start .foot{position:absolute;bottom:14px;font-size:10.5px;color:#54708f;text-align:center;line-height:1.6}
+.tabs{display:flex;gap:6px;margin:8px 0}
+.tabs button{flex:1}
+.tabs button.active{border-color:var(--teal);background:#123a34;color:#eafffb}
+.treeGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.node{border:2px solid var(--line);background:#0a1524;padding:7px 9px;cursor:pointer;min-height:64px}
+.node:hover{border-color:var(--teal)}
+.node.evolved{border-color:var(--green);background:#0e2a22}
+.node.locked{opacity:.45;cursor:not-allowed}
+.node .n{font-size:12.5px;color:var(--text)}
+.node .d{font-size:10.5px;color:var(--muted);line-height:1.45;margin:2px 0}
+.node .c{font-family:"Courier New",monospace;font-size:10.5px;color:var(--amber)}
+#agentBox{width:100%;height:70px;background:#081321;border:2px solid var(--line);color:var(--text);padding:8px;font-family:"Microsoft YaHei";font-size:12.5px;resize:vertical}
+#agentResult{margin-top:8px}
+#trace{font-size:10.5px;color:var(--muted);max-height:120px;overflow:auto;border-top:1px dotted #1e3550;margin-top:8px;padding-top:6px}
+#toast{position:absolute;left:50%;top:66px;transform:translateX(-50%);z-index:80;background:#0a1524;border:2px solid var(--line2);padding:7px 12px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="top">
+    <div class="logo">自然工厂</div>
+    <div class="chip">tick <b id="hTick">0</b>/600</div>
+    <div class="chip">EP <b id="hEP">12</b></div>
+    <div class="chip">定殖 <b id="hCol">1.00</b></div>
+    <div class="chip">竞争 <b id="hComp">1.00</b></div>
+    <div class="chip">消耗 <b id="hCons">1.00</b></div>
+    <div class="spacer"></div>
+    <button id="btnPause">暂停</button>
+    <button data-speed="1" class="spd active">1x</button>
+    <button data-speed="2" class="spd">2x</button>
+    <button data-speed="4" class="spd">4x</button>
+  </div>
+  <div id="main">
+    <div id="mapWrap"><canvas id="map" width="544" height="544"></canvas></div>
+    <div id="panel">
+      <h2>生态稳定度 / 防御</h2>
+      <div class="bar amber"><i id="barS"></i><span class="lab" id="labS">0%</span></div>
+      <div class="row">平均资源 <b id="hR">0.50</b> · 地区崩溃 <b id="hCollapsed">0</b>/12</div>
+      <h2 style="margin-top:2px">三项属性</h2>
+      <div class="row">定殖力</div><div class="bar"><i id="barCol"></i><span class="lab" id="labCol">1.00</span></div>
+      <div class="row">竞争压力</div><div class="bar coral"><i id="barComp"></i><span class="lab" id="labComp">1.00</span></div>
+      <div class="row">资源消耗</div><div class="bar violet"><i id="barCons"></i><span class="lab" id="labCons">1.00</span></div>
+      <h2 style="margin-top:2px">地区</h2>
+      <div id="regions"></div>
+      <h2 style="margin-top:2px">新闻</h2>
+      <div id="news"></div>
+    </div>
+  </div>
+  <div id="bottom">
+    <div id="hint">点击地图上的 EP 气泡收集进化点；用“进化树”分配 EP。</div>
+    <button id="btnEvolve" class="primary">进化树</button>
+    <button id="btnChart">曲线</button>
+    <button id="btnAgent">环境 Agent</button>
+    <button id="btnRestart">重开</button>
+  </div>
+  <div id="overlay" class="hidden"><div class="modal" id="modal"></div></div>
+  <div id="toast"></div>
+
+  <div id="start">
+    <div class="logo">自然工厂</div>
+    <div class="sub">SPATIAL ECOLOGY · REAL-TIME</div>
+    <div class="tagline">64×64 网格，两个物种争夺资源。<br>你控制 A，实时收集 EP、进化三树、顶住稳定度——把 B 排除。</div>
+    <div class="menu">
+      <button class="primary" id="btnSingle">单人游戏</button>
+      <button id="btnVS">双人 VS（本地热座）</button>
+      <button id="btnHelp">玩法说明</button>
+    </div>
+    <div class="foot">《现代生物学导论》期末项目 · 熊耀东 / 董筱舒 / Persistence<br>纯前端单机 · 无需联网</div>
+  </div>
+</div>
+<script src="src/sim.js"></script>
+<script src="src/evolve.js"></script>
+<script src="src/agent.js"></script>
+<script src="src/ui.js"></script>
+</body>
+</html>
