@@ -14,11 +14,10 @@
     lastFrame: 0,
     evoSide: "A",
     evoTab: "spread",
-    agentEvent: null,
     pendingAgent: null,
     vsSide: null,
     lastVSTick: -1,
-    uiFrame: 0,
+    log: [],
     toastT: null
   };
   window.NFUI = UI;
@@ -31,9 +30,41 @@
     UI.toastT = setTimeout(() => t.classList.remove("show"), ms || 1600);
   }
 
-  function openModal(html) { $("modal").innerHTML = html; $("overlay").classList.remove("hidden"); }
-  function closeModal() { $("overlay").classList.add("hidden"); }
+  const dialog = $("overlay");
+  function escapeText(str) {
+    return String(str).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+  }
+  // 模态决策期间冻结时钟，保留玩家原来的暂停选择。
+  function openModal(html, privateView = false) {
+    $("toast").classList.remove("show");
+    dialog.classList.toggle("private", privateView);
+    dialog.setAttribute("closedby", (privateView || UI.sim?.over) ? "none" : "closerequest");
+    $("modal").innerHTML = html;
+    $("modal").querySelector("h2").id = "modalHeading";
+    $("modal").scrollTop = dialog.scrollTop = 0;
+    if (!dialog.open) dialog.showModal();
+    else $("modal").querySelector("button:not(:disabled),select,textarea")?.focus({preventScroll:true});
+    dialog.append($("toast"));
+  }
+  function closeModal() {
+    $("stage").append($("toast"));
+    dialog.close();
+    UI.lastTick = performance.now();
+    UI.pendingAgent = null;
+    $("toast").classList.remove("show");
+  }
   window.closeModal = closeModal;
+  dialog.addEventListener("keydown", event => {
+    if (event.key === "Escape" && (UI.vsSide || UI.sim?.over)) {
+      event.preventDefault();
+      if (UI.evoReturnVS) UI.evoClose();
+    }
+  });
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    if (UI.evoReturnVS) UI.evoClose();
+    else if (!UI.vsSide && !UI.sim?.over) closeModal();
+  });
 
   function fmt(n, d) { return Number(n).toFixed(d == null ? 2 : d); }
 
@@ -54,33 +85,57 @@
     const isVS = mode === "vs";
     openModal(`
       <h2>${isVS ? "双人 VS · 设置" : "单人游戏 · 设置"}</h2>
-      <p class="small">初始 A/B 总量相同、资源总量相同；只改变起点和资源空间分布。</p>
-      <div class="row"><span>资源分布</span><select id="selDist">${distOptions("uniform")}</select></div>
-      <div class="row"><span>A 起点</span><select id="selA">${regionOptions(5)}</select></div>
-      ${isVS ? `<div class="row"><span>B 起点</span><select id="selB">${regionOptions(1)}</select></div>` : ""}
-      <p class="small">起点：A 会播撒在所选地区；B 会出现在其他地区。</p>
-      <div class="row"><button class="primary" onclick="NFUI.begin('${mode}')">开始</button><button onclick="NFUI.batchSetup()">批量 20 seeds</button><button onclick="closeModal()">取消</button></div>
+      <p class="small">选择起点和资源分布。点击「开始」随机播种，两个物种的初始总量近似相等。</p>
+      <div class="row"><label for="selDist">资源分布</label><select id="selDist">${distOptions("uniform")}</select></div>
+      <div class="row"><label for="selA">A 起点</label><select id="selA">${regionOptions(5)}</select></div>
+      ${isVS ? `<div class="row"><label for="selB">B 起点</label><select id="selB">${regionOptions(1)}</select></div>` : ""}
+      <p class="small">${isVS ? "每 40 tick，A、B 轮流行动。建议先选两个不同的起点。" : "你控制 A，B 将随机出现在另一个地区。"}</p>
+      <div class="row"><button class="primary" onclick="NFUI.begin('${mode}')">开始</button><button onclick="closeModal()">取消</button></div>
+      ${isVS ? "" : `<div class="row batchOptions">
+        <label for="seedSet">批量种子</label>
+        <select id="seedSet">
+          <option value="1">实验 1 · 1 至 20</option>
+          <option value="97">课堂演示 · 97 × 1 至 20</option>
+        </select>
+        <button onclick="NFUI.batchSetup()">批量 20 seeds</button>
+      </div>`}
     `);
   }
 
+  // Run one baseline at a time so the dialog can repaint or be cancelled between runs.
+  function baseline(dist, startRegion, seed) {
+    const sim = NF.createWorld({ mode: "single", startRegion, distribution: dist, seed });
+    while (!sim.over && sim.tick < sim.maxTicks) NF.tick(sim);
+    return { seed, tick: sim.tick, winner: sim.winner, a: NF.score(sim,"A"), b: NF.score(sim,"B") };
+  }
+
   UI.batchSetup = function () {
-    const dist = $("selDist") ? $("selDist").value : "uniform";
-    const a = $("selA") ? parseInt($("selA").value, 10) : 5;
-    openModal(`<h2>批量实验 · 20 seeds</h2><p class="small">分布：${dist} · 起点：${NF.REGION_NAMES[a]} · 每局 600 tick · 不操作 A（基线）。</p><p id="batchMsg">运行中…</p>`);
-    setTimeout(() => {
-      let aWin = 0, bWin = 0, sumA = 0, sumB = 0;
-      for (let seed = 1; seed <= 20; seed++) {
-        const sim = NF.createWorld({ mode: "single", startRegion: a, distribution: dist, seed: seed * 97 });
-        for (let i = 0; i < 600 && !sim.over; i++) NF.tick(sim);
-        if (sim.winner === "A") aWin++; else bWin++;
-        sumA += NF.score(sim, "A"); sumB += NF.score(sim, "B");
-      }
-      $("modal").innerHTML = `<h2>批量实验 · 20 seeds</h2>
-        <p>分布 <b>${dist}</b> · 起点 <b>${NF.REGION_NAMES[a]}</b> · 600 tick</p>
-        <p>A 胜 <b>${aWin}</b>/20 · B 胜 <b>${bWin}</b>/20 · 平均分 A <b>${(sumA / 20).toFixed(1)}</b> / B <b>${(sumB / 20).toFixed(1)}</b></p>
-        <p class="small">这是“玩家不操作”的基线；实际对局请用开始按钮，手动收集 EP/进化。</p>
-        <div class="row"><button class="primary" onclick="closeModal()">关闭</button></div>`;
-    }, 50);
+    const dist = $("selDist").value, region = Number($("selA").value);
+    const step = Number($("seedSet").value);
+    const header = `<h2>批量实验 · 20 seeds</h2>
+      <p>${escapeText($("selDist").selectedOptions[0].text)} · ${NF.REGION_NAMES[region]} · 最多 ${NF.MAX_TICKS} tick</p>
+      <p class="small">${step === 1 ? "实验 1 · 种子 1 至 20" : "课堂演示 · 种子 97、194、…、1940"} · 玩家不操作</p>`;
+    openModal(`${header}<p id="batchMsg" role="status">已完成 0 / 20 局</p>
+      <button onclick="closeModal()">取消</button>`);
+    const progress = $("batchMsg"), runs = [];
+    function next() {
+      if (!dialog.open || !progress.isConnected) return;
+      runs.push(baseline(dist, region, (runs.length+1)*step));
+      progress.textContent = "已完成 "+runs.length+" / 20 局";
+      if (runs.length < 20) { setTimeout(next, 0); return; }
+      const wins = runs.filter(r=>r.winner==="A").length;
+      const average = key => (runs.reduce((sum,r)=>sum+r[key],0)/runs.length).toFixed(1);
+      const links = runs.map(r => {
+        const params = new URLSearchParams({auto:"single", dist, region, seed:r.seed, steps:r.tick});
+        return `<a href="?${escapeText(params.toString())}" target="_blank" rel="noopener">
+          <span>种子 ${r.seed} ↗</span> A ${r.a} / B ${r.b} · ${r.winner} 胜</a>`;
+      });
+      openModal(`${header}
+        <p>A 胜 <b>${wins}</b>/20 · B 胜 <b>${20-wins}</b>/20 · 平均分 A <b>${average("a")}</b> / B <b>${average("b")}</b></p>
+        <details><summary>逐局得分与复现链接</summary><div class="batchRuns">${links.join("")}</div></details>
+        <div class="row"><button class="primary" onclick="closeModal()">关闭</button></div>`);
+    }
+    setTimeout(next, 50);
   };
 
   UI.begin = function (mode) {
@@ -96,6 +151,7 @@
       }
       sim.totalB0 = NF.sumArr(sim.B);
       sim.startRegionB = b;
+      if (sim.news.length) sim.news.at(-1).text = "物种 A 在" + NF.REGION_NAMES[a] + "定殖，B 在" + NF.REGION_NAMES[b] + "定殖。";
     }
     sim.statsA = null; sim.statsB = null;
     NF.recalc(sim, "A"); NF.recalc(sim, "B");
@@ -105,19 +161,15 @@
     UI.lastTick = performance.now();
     UI.lastVSTick = -1;
     UI.evoSide = "A";
-    document.querySelectorAll(".spd").forEach(b => b.classList.toggle("active", b.dataset.speed === "1"));
-    $("btnPause").textContent = "暂停";
-    $("start").classList.add("hidden");
     closeModal();
-    $("hint").textContent = mode === "vs"
-      ? "双人：每 40 tick 一个决策窗口，交接屏防偷看；先排除对方或终局分高者胜。"
-      : "点击地图上的 EP 气泡收集进化点；用“进化树”分配 EP。";
+    resetView();
+
     toast("开局：A 在 " + NF.REGION_NAMES[a] + "，资源 " + ({ uniform: "均匀", patch: "斑块", gradient: "梯度", random: "随机" }[dist]));
   };
 
   // ---------- game loop ----------
   function loop(ts) {
-    if (UI.sim && !UI.sim.paused && !UI.sim.over) {
+    if (!dialog.open && UI.sim && !UI.sim.paused && !UI.sim.over) {
       const interval = NF.TICK_MS / UI.speed;
       if (ts - UI.lastTick >= interval) {
         UI.lastTick = ts;
@@ -125,13 +177,14 @@
         afterTick();
       }
     }
-    if (ts - UI.lastFrame > 33) { UI.lastFrame = ts; renderMap(); renderPanel(); }
+    if (UI.sim && !UI.sim.paused && !UI.sim.over && !dialog.open && ts - UI.lastFrame > 50) { UI.lastFrame = ts; renderMap(); }
     requestAnimationFrame(loop);
   }
 
   function afterTick() {
     const sim = UI.sim;
     if (!sim) return;
+    renderPanel();
     if (sim.over) { showEnd(); return; }
     if (UI.mode === "vs" && sim.tick % 40 === 0 && sim.tick !== UI.lastVSTick) {
       UI.lastVSTick = sim.tick;
@@ -142,134 +195,204 @@
   }
 
   // ---------- map ----------
-  function regionColor(id) {
-    const reg = UI.sim.regions[id];
-    if (reg.collapsed) return "rgba(255,80,80,.9)";
-    if (reg.closed > 0) return "rgba(111,177,255,.9)";
-    return "rgba(61,98,136,.9)";
+  ctx.scale(2, 2);
+  const layers = $("layers");
+  let layer = "all", selected = null, focusEvent = null;
+  const colors = ["#79edc3", "#ff997e", "#d4d89a"];
+  const heat = document.createElement("canvas");
+  heat.width = heat.height = 64;
+  const pixels = heat.getContext("2d");
+  const field = pixels.createImageData(64, 64);
+
+  function setMenu(visible) {
+    $("start").classList.toggle("hidden", !visible);
+    for (const id of ["top","main","bottom"]) $(id).inert = visible;
+    window.scrollTo(0,0);
+  }
+  setMenu(true);
+
+  function resetView() {
+    setMenu(false);
+    layer = "all"; selected = null; focusEvent = null;
+    UI.evoReturnVS = false; UI.evoTab = "spread"; UI.pendingAgent = null;
+    UI.vsSide = null; UI.lastVSTick = -1;
+    UI.log = []; UI.seen = new WeakSet();
+    UI.feedback = "";
+    setLayer("all");
+    $("btnEvolve").disabled = UI.mode === "vs";
+    $("btnEvolve").title = UI.mode === "vs" ? "在各自的行动窗口进化" : "打开物种 A 的进化树";
+    $("btnPause").textContent = "暂停";
+    document.querySelectorAll(".spd").forEach(b => {
+      b.classList.toggle("active", b.dataset.speed === "1");
+      b.setAttribute("aria-pressed", b.classList.contains("active"));
+    });
+  }
+
+  function setLayer(key) {
+    layer = key;
+    layers.querySelectorAll("button").forEach(b => {
+      b.classList.toggle("active", b.dataset.layer === key);
+      b.setAttribute("aria-pressed", b.dataset.layer === key);
+    });
+    renderMap(); renderPanel();
+  }
+  layers.addEventListener("click", e => {
+    if (e.target.dataset.layer) setLayer(e.target.dataset.layer);
+  });
+
+  function level(reg) {
+    if (reg.collapsed) return ["崩溃", "#ff8375"];
+    if (reg.cull > 0) return ["清除", "#ff997e"];
+    if (reg.closed > 0) return ["限流", "#94cbff"];
+    if (reg.drought > 0) return ["干旱", "#ffcf65"];
+    if (reg.coop > 0) return ["共享", "#79edc3"];
+    if (reg.protect > 0) return ["保护", "#94cbff"];
+    if (reg.stability > .8) return ["高危", "#ff997e"];
+    if (reg.stability > .55) return ["警戒", "#ffcf65"];
+    if (reg.stability > .3) return ["关注", "#e4dd9b"];
+    return ["正常", "#bfd7d0"];
   }
 
   function renderMap() {
     const sim = UI.sim;
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = "#050e18";
-    ctx.fillRect(0, 0, 544, 544);
     if (!sim) return;
-
-    for (let y = 0; y < 64; y++) {
-      for (let x = 0; x < 64; x++) {
-        const i = y * 64 + x;
-        const r = sim.R[i], a = sim.A[i], b = sim.B[i];
-        // 资源：深绿→黄褐
-        const rr = Math.round(8 + 74 * r);
-        const gg = Math.round(28 + 92 * r);
-        const bb = Math.round(20 + 20 * r);
-        ctx.fillStyle = "rgb(" + rr + "," + gg + "," + bb + ")";
-        ctx.fillRect(x * CELL, y * CELL, CELL + 0.6, CELL + 0.6);
-        if (a > 0.02) {
-          ctx.fillStyle = "rgba(78,201,176," + Math.min(0.85, a * 1.2) + ")";
-          ctx.fillRect(x * CELL, y * CELL, CELL + 0.6, CELL + 0.6);
-        }
-        if (b > 0.02) {
-          ctx.fillStyle = "rgba(231,111,81," + Math.min(0.85, b * 1.2) + ")";
-          ctx.fillRect(x * CELL, y * CELL, CELL + 0.6, CELL + 0.6);
-        }
+    // 混合两个种群的颜色，避免后画的种群遮掉前一个。
+    for (let i = 0; i < NF.CELLS; i++) {
+      const a = layer === "A" || layer === "all" ? Math.sqrt(sim.A[i]) : 0;
+      const b = layer === "B" || layer === "all" ? Math.sqrt(sim.B[i]) : 0;
+      const r = layer === "R" ? sim.R[i] : layer === "all" ? sim.R[i] * .52 : 0;
+      const weight = Math.max(1, a + b);
+      const bg = (1 - Math.min(1, a+b)) * r;
+      field.data.set([13 + 185*bg + (49*a+239*b)/weight,
+        39 + 173*bg + (182*a+88*b)/weight,
+        47 + 99*bg + (129*a+49*b)/weight, 255], i * 4);
+    }
+    pixels.putImageData(field, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(heat, 0, 0, 544, 544);
+    if (focusEvent && sim.tick >= focusEvent.until) focusEvent = null;
+    for (const reg of sim.regions) {
+      const x = reg.x0*CELL, y = reg.y0*CELL, w = (reg.x1-reg.x0)*CELL, h = (reg.y1-reg.y0)*CELL;
+      const hot = focusEvent?.ids.includes(reg.id);
+      const [status, color] = level(reg);
+      ctx.strokeStyle = hot ? "#ffcf65" : reg.id === selected ? "#fff" : status === "正常" ? "#9bbeb990" : color;
+      ctx.lineWidth = hot ? 4 : reg.id === selected || status !== "正常" ? 2.5 : 1;
+      ctx.strokeRect(x+1.5,y+1.5,w-3,h-3);
+      ctx.fillStyle = "#091f23e6";
+      ctx.fillRect(x+5,y+5,w-10,23);
+      ctx.font = "bold 14px 'Microsoft YaHei'";
+      ctx.fillStyle = "#f6f9ee";
+      ctx.fillText(reg.name + " " + Math.round(reg.stability*100) + "%",x+10,y+22);
+      ctx.fillStyle = hot ? "#ffcf65" : color;
+      ctx.fillText(hot ? focusEvent.label : status === "正常" ? "" : status,x+87,y+22,40);
+      const start = [sim.startRegion === reg.id ? "A" : "",sim.startRegionB === reg.id ? "B" : ""].filter(Boolean).join("/");
+      if (start) {
+        ctx.fillStyle = "#0a2024ed"; ctx.fillRect(x+6,y+h-29,79,23);
+        ctx.fillStyle = colors[start === "B" ? 1 : 0];
+        ctx.fillText("⚑ " + start + " 起点",x+11,y+h-12,70);
       }
     }
-
-    // 地区边界 + 标签
-    for (const reg of sim.regions) {
-      ctx.strokeStyle = regionColor(reg.id);
-      ctx.lineWidth = reg.collapsed ? 3 : 2;
-      ctx.strokeRect(reg.x0 * CELL + 1, reg.y0 * CELL + 1, (reg.x1 - reg.x0) * CELL - 2, (reg.y1 - reg.y0) * CELL - 2);
-      ctx.fillStyle = "rgba(232,241,242,.72)";
-      ctx.font = "10px 'Microsoft YaHei'";
-      ctx.fillText(reg.name + " " + Math.round(reg.stability * 100) + "%", reg.x0 * CELL + 5, reg.y0 * CELL + 12);
-    }
-
-    // 起点
-    const sr = sim.regions[sim.startRegion];
-    ctx.strokeStyle = "#f2c14e";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([5, 4]);
-    ctx.strokeRect(sr.x0 * CELL + 2, sr.y0 * CELL + 2, (sr.x1 - sr.x0) * CELL - 4, (sr.y1 - sr.y0) * CELL - 4);
-    ctx.setLineDash([]);
-    ctx.fillStyle = "#f2c14e";
-    ctx.font = "bold 10px 'Courier New'";
-    ctx.fillText("A 起点", sr.x0 * CELL + 6, sr.y1 * CELL - 6);
-
-    // EP 气泡
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "bold 15px Arial";
     for (const bub of sim.bubbles) {
-      const cx = (bub.x + 0.5) * CELL, cy = (bub.y + 0.5) * CELL;
-      const pulse = 1 + 0.15 * Math.sin((performance.now() / 300) + bub.phase);
+      const [x,y] = bubbleCenter(bub);
       ctx.beginPath();
-      ctx.arc(cx, cy, (3.6 + bub.value * 0.6) * pulse, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(242,193,78,.9)";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,.8)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.fillStyle = "#08111f";
-      ctx.font = "bold 8px 'Courier New'";
-      ctx.fillText(String(bub.value), cx - 2, cy + 3);
+      ctx.arc(x,y,11+.7*Math.sin(performance.now()/280+bub.phase),0,Math.PI*2);
+      ctx.fillStyle = "#ffcf65"; ctx.fill();
+      ctx.strokeStyle = "#503709"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "#201608"; ctx.fillText(bub.value,x,y+5);
     }
-
-    // 玩家标记
-    if (UI.mode === "vs" && sim.startRegionB != null) {
-      const br = sim.regions[sim.startRegionB];
-      ctx.strokeStyle = "#e76f51";
-      ctx.setLineDash([3, 3]);
-      ctx.strokeRect(br.x0 * CELL + 2, br.y0 * CELL + 2, (br.x1 - br.x0) * CELL - 4, (br.y1 - br.y0) * CELL - 4);
-      ctx.setLineDash([]);
-      ctx.fillStyle = "#e76f51";
-      ctx.font = "bold 10px 'Courier New'";
-      ctx.fillText("B 起点", br.x0 * CELL + 6, br.y1 * CELL - 6);
-    }
+    ctx.restore();
   }
 
-  // ---------- panel ----------
+  function bubbleCenter(b) {
+    return [b.x,b.y].map(v => NF.clamp((v+.5)*CELL,13,531));
+  }
+
+  function collectNews() {
+    const fresh = UI.sim.news.filter(n => !UI.seen.has(n));
+    fresh.forEach(n => UI.seen.add(n));
+    UI.log.unshift(...fresh);
+  }
+  function newsRows(list) {
+    return list.map(n => `<div><b>t${n.tick}</b>　${escapeText(n.text)}</div>`).join("");
+  }
+  $("btnNews").onclick = () => {
+    openModal(`<h2>生态新闻 · 本局记录</h2>${UI.log.map(n => `<div class="entry">${newsRows([n])}</div>`).join("")}<div class="row"><button onclick="closeModal()">关闭</button></div>`);
+  };
+  const rows = NF.REGION_NAMES.map((name,id) => {
+    const b = document.createElement("button");
+    b.className = "rg";
+    b.innerHTML = `<span>${name}</span><span></span>`;
+    b.onclick = () => selectRegion(id);
+    $("regions").append(b);
+    return b;
+  });
+  function selectRegion(id) {
+    selected = selected === id ? null : id;
+    renderMap(); renderPanel();
+  }
   function renderPanel() {
     const sim = UI.sim;
     if (!sim) return;
-    UI.uiFrame++;
+    collectNews();
     const st = NF.stats(sim);
     $("hTick").textContent = sim.tick;
-    $("hEP").textContent = sim.epA;
-    $("hCol").textContent = fmt(st.colonA);
-    $("hComp").textContent = fmt(st.compA);
-    $("hCons").textContent = fmt(st.consA);
-    $("hR").textContent = fmt(st.avgR);
-    const collapsed = sim.regions.filter(r => r.collapsed).length;
-    $("hCollapsed").textContent = collapsed;
+    $("hEP").textContent = sim.epA + (UI.mode === "vs" ? " / " + sim.epB : "");
+    $("hCollapsed").textContent = sim.regions.filter(r => r.collapsed).length;
     $("barS").style.width = Math.min(100, st.avgS * 100) + "%";
+    $("barS").style.background = st.avgS > .8 ? "var(--coral)" : st.avgS > .3 ? "var(--gold)" : "var(--mint)";
     $("labS").textContent = Math.round(st.avgS * 100) + "%";
-    $("barCol").style.width = Math.min(100, st.colonA / 3 * 100) + "%";
-    $("labCol").textContent = fmt(st.colonA);
-    $("barComp").style.width = Math.min(100, st.compA / 3 * 100) + "%";
-    $("labComp").textContent = fmt(st.compA);
-    $("barCons").style.width = Math.min(100, st.consA / 3 * 100) + "%";
-    $("labCons").textContent = fmt(st.consA);
-    let html = "";
-    for (const reg of sim.regions) {
-      const status = reg.collapsed ? "崩溃" : (reg.closed > 0 ? "限流" : (reg.stability > 0.55 ? "警戒" : "正常"));
-      html += `<div class="rg"><span>${reg.name}</span><span style="color:${reg.collapsed ? "#ff6b6b" : (reg.closed > 0 ? "#6fb1ff" : "#8fa7c4")}">${Math.round(reg.stability * 100)}% ${status}</span></div>`;
+    for (const [key,v] of [["Col",st.colonA],["Comp",st.compA],["Cons",st.consA]]) {
+      $("h"+key).textContent = $("lab"+key).textContent = fmt(v);
+      $("bar"+key).style.width = Math.min(100,v/3*100)+"%";
     }
-    $("regions").innerHTML = html;
-    $("news").innerHTML = sim.news.slice(0, 6).map(n => `<div>· ${n.text}</div>`).join("");
+    $("legend").innerHTML = layer === "all"
+      ? `<span class="mint">● A ${fmt(st.totalA,0)}</span><span class="coral">● B ${fmt(st.totalB,0)}</span><span>平均资源 ${fmt(st.avgR)}</span>`
+      : `<span>${layer === "R" ? "资源量" : "物种 "+layer+" 密度"}</span>低<i style="flex:1;height:.6rem;background:linear-gradient(90deg,#0d272f,${colors["ABR".indexOf(layer)]})"></i>高`;
+    $("score").textContent = "得分 A " + NF.score(sim,"A") + " / B " + NF.score(sim,"B");
+    $("regionDetail").textContent = "点击地区查看均值";
+    for (const reg of sim.regions) {
+      const [status,color] = level(reg);
+      const row = rows[reg.id];
+      row.classList.toggle("selected", selected === reg.id);
+      row.setAttribute("aria-pressed", selected === reg.id);
+      row.lastElementChild.style.color = color;
+      row.lastElementChild.textContent = Math.round(reg.stability*100) + "% " + status;
+      if (selected === reg.id) {
+        const s = NF.regionSums(sim,reg.id);
+        $("regionDetail").textContent = `${reg.name} · A ${fmt(s.a)}  B ${fmt(s.b)}  资源 ${fmt(s.r)}`;
+      }
+    }
+    if (UI.lastNews !== UI.log[0]) {
+      UI.lastNews = UI.log[0];
+      $("news").innerHTML = newsRows(UI.log.slice(0,4));
+      $("news").scrollTop = 0;
+    }
+    $("hint").textContent = UI.mode === "vs" ? "EP 按 A / B 排列。每 40 tick 轮流行动，双方可在回合内进化。"
+      : sim.evolvedA.size === 0 ? "① 点金色气泡收集 EP，打开进化树，花 5 EP 进化「风媒」。"
+      : sim.tick < 120 ? "② 切换 A / B 图层看扩散。点地区查看均值，留意当地稳定度。"
+      : "③ 留意地区限流和清除。压制 B 或在第 600 tick 争取更高得分。";
   }
 
-  // ---------- click ----------
-  canvas.addEventListener("click", (e) => {
+  canvas.addEventListener("click", e => {
     const sim = UI.sim;
     if (!sim || sim.over) return;
     const rect = canvas.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width * 64;
-    const y = (e.clientY - rect.top) / rect.height * 64;
-    const v = NF.clickBubble(sim, x, y, 1.8);
-    if (v) {
-      toast("+" + v + " EP");
-      renderPanel();
+    const x = (e.clientX - rect.left) / rect.width * 544;
+    const y = (e.clientY - rect.top) / rect.height * 544;
+    // 数字中心最近的气泡优先。距离相同时，选择最后画出的那一个。
+    let hit = null, nearest = 16;
+    for (const b of sim.bubbles) {
+      const [cx,cy] = bubbleCenter(b);
+      const distance = Math.hypot(x-cx,y-cy);
+      if (distance <= nearest) { hit = b; nearest = distance; }
     }
+    if (!hit) return selectRegion(NF.regionOf(Math.floor(x/CELL), Math.floor(y/CELL)));
+    const v = NF.clickBubble(sim,hit.x,hit.y,.1);
+    toast("物种 A  +" + v + " EP");
+    renderMap(); renderPanel();
   });
 
   // ---------- speed / pause ----------
@@ -277,7 +400,7 @@
     btn.addEventListener("click", () => {
       if (!UI.sim) return;
       UI.speed = parseInt(btn.dataset.speed, 10);
-      document.querySelectorAll(".spd").forEach(b => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".spd").forEach(b => { b.classList.toggle("active", b === btn); b.setAttribute("aria-pressed",b === btn); });
     });
   });
   $("btnPause").addEventListener("click", () => {
@@ -294,119 +417,124 @@
   function openEvolve(side) {
     if (!UI.sim || UI.sim.over) return;
     UI.evoSide = side || "A";
-    UI.evoTab = UI.evoTab || "spread";
     renderEvolve();
   }
   window.NFUI.openEvolve = openEvolve;
 
   function renderEvolve() {
-    const sim = UI.sim;
-    const side = UI.evoSide;
-    const ep = evoEP(side);
+    const { sim, evoSide: side } = UI;
     const set = evoSet(side);
-    const tabs = NF.TREES.map(t => `<button class="${t.id === UI.evoTab ? "active" : ""}" onclick="NFUI.evoTab('${t.id}')">${t.name}</button>`).join("");
-    const tree = NF.TREES.find(t => t.id === UI.evoTab) || NF.TREES[0];
-    let nodes = "";
-    for (const node of tree.nodes) {
-      const ev = set.has(node.id);
-      const chk = NF.canEvolve(sim, side, node.id);
-      const locked = !ev && !chk.ok;
-      const cost = NF.nodeCost(sim, side, node);
-      nodes += `<div class="node ${ev ? "evolved" : ""} ${locked && !ev ? "locked" : ""}" onclick="NFUI.evoClick('${node.id}')">
-        <div class="n">${node.name} ${ev ? "✓" : ""}</div>
-        <div class="d">${node.desc}</div>
-        <div class="c">${ev ? "已进化 · 点击退化" : "EP " + cost + (chk.ok ? "" : " · " + chk.why)}</div>
-      </div>`;
-    }
-    openModal(`
-      <h2>进化树 · ${side === "A" ? "物种 A" : "物种 B"}</h2>
-      <p class="small">EP：<b style="color:#f2c14e">${ep}</b> · 已进化 ${set.size} 个 · 费用 = 基础 + 已进化数 · 退化返还 50%</p>
-      <div class="tabs">${tabs}</div>
-      <p class="small">${tree.desc}</p>
+    const tabs = NF.TREES.map(t => `<button class="${t.id === UI.evoTab ? "active" : ""}" aria-pressed="${t.id === UI.evoTab}" onclick="NFUI.selectTree('${t.id}')">${t.name}</button>`).join("");
+    const tree = NF.TREES.find(t => t.id === UI.evoTab);
+    const nodes = tree.nodes.map(n => {
+      const owned = set.has(n.id);
+      const check = owned ? NF.canDevolve(sim,side,n.id) : NF.canEvolve(sim,side,n.id);
+      const cost = NF.nodeCost(sim,side,n);
+      const refund = Math.floor((cost-1)/2);
+      const state = owned ? "✓ 已进化" : check.ok ? "可进化" : "锁定";
+      const action = owned ? (check.ok ? "退化返还 " + refund + " EP" : check.why)
+        : cost + " EP" + (check.ok ? "" : " · " + (n.req && !set.has(n.req) ? check.why : "还差 " + (cost-evoEP(side)) + " EP"));
+      const tip = [n.desc, n.req ? "前置 "+NF.NODE_BY_ID[n.req].name : "无前置", "基础 "+n.cost+" EP",action].join(" · ");
+      return `<button id="node-${n.id}" class="node ${owned ? "evolved" : check.ok ? "" : "locked"}" title="${tip}" aria-disabled="${!check.ok}" onclick="NFUI.evoClick('${n.id}')">
+        <span class="n">${n.tier}　${n.name}<small>${state}</small></span>
+        <span class="d">${n.desc}</span><span class="c">${action}</span>
+      </button>`;
+    }).join("");
+    openModal(`<h2>进化树 · 物种 ${side}　<span class="gold">${evoEP(side)} EP</span></h2>
+      <p class="small">已进化 ${set.size} 个。费用随节点数增加，退化从末端开始，返还额见节点。</p>
+      <div class="tabs">${tabs}</div><p>${tree.desc}</p>
       <div class="treeGrid">${nodes}</div>
-      <div class="row"><button class="primary" onclick="NFUI.evoClose()">关闭</button></div>
-    `);
+      <div class="row"><button class="primary" onclick="NFUI.evoClose()">${UI.evoReturnVS ? "返回行动" : "关闭"}</button>
+        <span class="small">定殖 ${fmt(evoStats(side).colon)}　竞争 ${fmt(evoStats(side).comp)}　消耗 ${fmt(evoStats(side).cons)}</span></div>`, UI.evoReturnVS);
   }
 
   UI.evoClose = function () {
-    closeModal();
     if (UI.evoReturnVS) { UI.evoReturnVS = false; showVSAction(); }
+    else closeModal();
   };
-  UI.evoTab = function (id) { UI.evoTab = id; renderEvolve(); };
+  UI.selectTree = function (id) { UI.evoTab = id; renderEvolve(); };
   UI.evoClick = function (id) {
     const sim = UI.sim, side = UI.evoSide;
-    if (evoSet(side).has(id)) {
-      const r = NF.devolveNode(sim, side, id);
-      if (!r.ok) toast(r.why);
-      else toast("退化成功，返还 " + r.refund + " EP");
-    } else {
-      const r = NF.evolveNode(sim, side, id);
-      if (!r.ok) toast(r.why);
-      else toast("进化成功，花费 " + r.cost + " EP");
-    }
+    const owned = evoSet(side).has(id);
+    const result = owned ? NF.devolveNode(sim,side,id) : NF.evolveNode(sim,side,id);
+    const message = !result.ok ? result.why : owned ? "退化成功，返还 " + result.refund + " EP" : "进化成功，花费 " + result.cost + " EP";
     renderEvolve();
+    toast(message);
+    $("node-"+id).focus({preventScroll:true});
     renderPanel();
   };
 
   // ---------- agent ----------
+  const eventNames = {
+    drought:"干旱",close_corridor:"关闭走廊",introduce_B:"投放 B",protect:"保护区",
+    cull:"清除 A",resource_shift:"资源重分布",poison:"投毒",cooperation:"合作",climate:"气候变化"
+  };
   function openAgent() {
     if (!UI.sim || UI.sim.over) return;
     UI.pendingAgent = null;
-    openModal(`
-      <h2>环境 Agent</h2>
-      <p class="small">用一句话改变环境。Agent 会解析成结构化事件，先预览，确认后才注入。</p>
-      <textarea id="agentBox" placeholder="例如：北方干旱 50 tick，资源再生减半 / 东区关闭走廊 30 tick / 在南区投放物种 B / 把资源向中央聚集"></textarea>
-      <div class="row">
-        <button class="primary" onclick="NFUI.parseAgent()">解析</button>
-        <button onclick="NFUI.agentHelp()">示例</button>
-        <button onclick="closeModal()">取消</button>
-      </div>
-      <div id="agentResult"></div>
-      <div id="trace"></div>
-    `);
-    const box = $("agentBox");
-    box.focus();
-    const trace = UI.sim.trace.slice(-5).reverse();
-    $("trace").innerHTML = trace.length ? "<b>最近注入：</b><br>" + trace.map(t => "· " + t.raw + " → " + t.event.type).join("<br>") : "";
+    openModal(`<h2>环境 Agent</h2>
+      <p class="small">模拟已暂停。输入地区和变化，核对地图后再确认。</p>
+      <textarea id="agentBox" aria-label="环境指令" placeholder="例如，东区关闭走廊 30 tick"></textarea>
+      <div class="row"><button class="primary" onclick="NFUI.parseAgent()">解析</button>
+        <button onclick="NFUI.agentHelp()">示例</button><button onclick="closeModal()">取消</button></div>
+      <div id="agentResult" aria-live="polite"></div><div id="trace" class="small"></div>`);
+    const input = $("agentBox");
+    input.focus();
+    input.oninput = () => { UI.pendingAgent = null; $("agentResult").replaceChildren(); };
+    $("trace").textContent = UI.sim.trace.slice(-5).reverse().map(t => "t"+t.tick+" · "+t.raw+" → "+eventNames[t.event.type]).join("　/　");
   }
   UI.agentHelp = function () {
-    const b = $("agentBox");
-    if (b) b.value = "北方干旱 50 tick，资源再生减半";
+    $("agentBox").value = "东区关闭走廊 30 tick";
+    $("agentBox").oninput();
   };
   UI.parseAgent = function () {
-    const raw = $("agentBox").value;
-    const r = NF.parseCommand(raw);
+    const result = NF.parseCommand($("agentBox").value);
     const box = $("agentResult");
-    if (!r.ok) {
-      UI.pendingAgent = null;
-      box.innerHTML = `<p style="color:#ff6b6b"><b>需要澄清：</b>${r.clarify}</p>`;
+    UI.pendingAgent = null;
+    if (!result.ok) {
+      box.innerHTML = `<p class="gold">需要澄清　${escapeText(result.clarify)}</p>`;
       return;
     }
-    UI.pendingAgent = r.event;
-    const ev = r.event;
-    const typeCN = {
-      drought: "干旱", close_corridor: "关闭走廊", introduce_B: "投放 B", protect: "保护区",
-      cull: "清除 A", resource_shift: "资源重分布", poison: "投毒", cooperation: "合作", climate: "气候变化"
+    const ev = { ...result.event, raw: result.raw };
+    UI.pendingAgent = ev;
+    const percent = v => Math.round(v*100) + "%";
+    const effects = {
+      drought: () => "干旱计时 "+ev.duration+" tick，模型再生系数固定 ×0.45",
+      close_corridor: () => "阻断跨区扩散，计时 "+ev.duration+" tick",
+      introduce_B: () => "随机选格，B 增加 "+fmt(ev.amount),
+      protect: () => "稳定度增加 "+Math.round(ev.stability*100)+" 个百分点，保护 60 tick",
+      cull: () => "基础清除比例 "+percent(ev.fraction)+"，受抗性影响",
+      poison: () => "一次生效，目标 "+(ev.target==="both"?"A 和 B":ev.target)+"，强度 "+percent(ev.intensity),
+      resource_shift: () => (ev.pattern==="center"?"中央聚集":"均匀化")+"，强度 "+percent(ev.strength),
+      cooperation: () => "共享资源，计时 "+ev.duration+" tick",
+      climate: () => "改为"+NF.CLIMATE_CN[ev.climate]+"，持续至下次改变"
     };
-    let detail = `区域：${ev.regionLabel || "全图"}`;
-    if (ev.type === "drought") detail += ` · 再生 ×${ev.regen} · ${ev.duration} tick`;
-    if (ev.type === "close_corridor") detail += ` · ${ev.duration} tick`;
-    if (ev.type === "introduce_B") detail += ` · 数量 ${Math.round(ev.amount * 100)}%`;
-    if (ev.type === "protect") detail += ` · 稳定度 +${Math.round(ev.stability * 100)}%`;
-    if (ev.type === "cull") detail += ` · 清除 ${Math.round(ev.fraction * 100)}%`;
-    if (ev.type === "poison") detail += ` · 目标 ${ev.target} · 强度 ${Math.round(ev.intensity * 100)}%`;
-    if (ev.type === "resource_shift") detail += ` · 模式 ${ev.pattern === "center" ? "中央聚集" : "均匀化"}`;
-    if (ev.type === "cooperation") detail += ` · ${ev.duration} tick`;
-    box.innerHTML = `<p><b>解析结果：</b>${typeCN[ev.type] || ev.type}<br><span class="small">${detail}</span></p>
-      <div class="row"><button class="primary" onclick="NFUI.applyAgent()">确认注入</button><button onclick="NFUI.parseAgent()">重新解析</button></div>`;
+    const ids = affected(ev);
+    box.innerHTML = `<div class="preview"><div><h2>${eventNames[ev.type]}</h2>
+      <p>${ids.length === 12 ? "全图" : ev.regionLabel}</p><p class="small">${effects[ev.type]()}</p>
+      <button class="primary" onclick="NFUI.applyAgent()">确认注入</button></div>
+      <canvas width="432" height="288" id="previewMap" aria-label="高亮受影响地区"></canvas></div>`;
+    const g = $("previewMap").getContext("2d");
+    g.font = "bold 25px Microsoft YaHei";
+    g.textAlign = "center";
+    UI.sim.regions.forEach(r => {
+      const x = r.id%4*108, y = Math.floor(r.id/4)*96;
+      const hit = ids.includes(r.id);
+      g.fillStyle = hit ? "#ffcf65" : "#214346"; g.fillRect(x+2,y+2,104,92);
+      g.fillStyle = hit ? "#152828" : "#bdd7cf"; g.fillText(r.name,x+54,y+57);
+    });
   };
+  function affected(ev) {
+    return ev.type === "resource_shift" ? UI.sim.regions.map(r => r.id) : ev.regionIds;
+  }
   UI.applyAgent = function () {
-    if (!UI.pendingAgent || !UI.sim) return;
-    NF.applyAgentEvent(UI.sim, UI.pendingAgent);
-    toast("事件已注入");
-    UI.pendingAgent = null;
+    const ev = UI.pendingAgent;
+    if (!ev || !UI.sim || ev.raw !== $("agentBox").value.trim()) return;
+    NF.applyAgentEvent(UI.sim,ev);
+    focusEvent = { ids: affected(ev), label:"事件", until:UI.sim.tick+Math.min(24,ev.duration || 24) };
     closeModal();
-    renderPanel();
+    toast(eventNames[ev.type]+" 已注入 · "+focusEvent.ids.length+" 个地区");
+    renderMap(); renderPanel();
   };
 
   // ---------- chart ----------
@@ -422,6 +550,8 @@
       g.fillText("至少跑 10 tick 才有曲线。", 60, H / 2);
       return;
     }
+    g.font = "14px Arial"; g.fillStyle = "#b4ccc8";
+    for (let n=0;n<=4;n++) g.fillText((1-n/4).toFixed(2),4,25+n*(H-40)/4);
     const maxPop = Math.max(1, ...hist.map(d => Math.max(d.a, d.b)));
     const x = i => 40 + (W - 50) * (hist[i].tick / Math.max(1, hist[hist.length - 1].tick));
     const yPop = v => 20 + (H - 40) * (1 - v / maxPop);
@@ -435,18 +565,20 @@
     line(d => yPop(d.b), "#e76f51", 2);
     line(d => y01(d.r), "#7bd88f", 1.5);
     g.setLineDash([4, 4]); line(d => y01(d.s), "#f2c14e", 1.5); g.setLineDash([]);
-    g.font = "11px 'Microsoft YaHei'";
+    g.font = "16px 'Microsoft YaHei'";
     g.fillStyle = "#4ec9b0"; g.fillText("A 生物量", 44, 14);
     g.fillStyle = "#e76f51"; g.fillText("B 生物量", 130, 14);
     g.fillStyle = "#7bd88f"; g.fillText("资源", 216, 14);
     g.fillStyle = "#f2c14e"; g.fillText("稳定度", 268, 14);
-    g.fillStyle = "#8fa7c4"; g.font = "10px 'Courier New'";
-    g.fillText("tick " + hist[hist.length - 1].tick, W - 80, H - 6);
+    g.fillStyle = "#b4ccc8"; g.font = "15px 'Courier New'";
+    g.fillText("0",35,H-4);
+    for (let n=1;n<=3;n++) g.fillText(Math.round(hist.at(-1).tick*n/4),40+(W-50)*n/4-10,H-4);
+    g.fillText("tick " + hist[hist.length - 1].tick, W - 90, H - 4);
   }
   function openChart() {
     if (!UI.sim) return;
     openModal(`<h2>种群 / 资源 / 稳定度</h2>
-      <p class="small">A/B 生物量按当前最大值归一；资源/稳定度为 0–1。</p>
+      <p class="small">A / B 共用历史峰值归一化。资源与稳定度取均值。每 5 tick 采样。</p>
       <canvas id="chartCanvas" width="760" height="320" style="width:100%;background:#081321;border:2px solid #2b4a6b"></canvas>
       <div class="row"><button class="primary" onclick="closeModal()">关闭</button></div>`);
     drawChart($("chartCanvas"), UI.sim.history);
@@ -454,31 +586,43 @@
   $("btnChart").addEventListener("click", openChart);
 
   // ---------- VS ----------
+  const moves = {
+    theft: ["偷取",8,"先付 8 EP，再从对手处取回至多 8 EP。"],
+    gift: ["赠送 / 合作",5,"给对手 5 EP，合作计数加 1。"],
+    poison: ["投毒",10,"削弱对方最密集地区，己方起点稳定度增加 5 个百分点。"],
+    protect: ["保护",6,"所有地区稳定度降低 15 个百分点，下限为零。"],
+    skip: ["跳过",0,"本轮不消耗 EP。"]
+  };
   function showVSAction() {
-    const sim = UI.sim;
-    const side = UI.vsSide;
-    const ep = side === "A" ? sim.epA : sim.epB;
-    openModal(`
-      <h2>玩家 ${side} 的回合</h2>
-      <p class="small">每 40 tick 一个行动窗口。EP：<b>${ep}</b>。对手看不到你的选择（交接屏）。</p>
-      <button class="choice" onclick="NFUI.vsAction('theft')"><div class="who">偷取 <span class="tag amber">8 EP</span></div><div class="meta">抢对手 8 EP，自己 +8；短期最赚</div></button>
-      <button class="choice" onclick="NFUI.vsAction('gift')"><div class="who">赠送 / 合作 <span class="tag teal">5 EP</span></div><div class="meta">给对手 5 EP，双方稳定度压力略降</div></button>
-      <button class="choice" onclick="NFUI.vsAction('poison')"><div class="who">投毒 <span class="tag coral">10 EP</span></div><div class="meta">对手生物量最高的地区：对手物种 −、稳定度 +；自己稳定度也 +5%</div></button>
-      <button class="choice" onclick="NFUI.vsAction('protect')"><div class="who">保护 <span class="tag teal">6 EP</span></div><div class="meta">自己所有地区稳定度 −15%</div></button>
-      <div class="row">
-        <button onclick="NFUI.vsEvolve()">打开进化树（${side}）</button>
-        <button onclick="NFUI.vsAction('skip')">跳过</button>
-      </div>
-    `);
+    const sim = UI.sim, side = UI.vsSide, ep = evoEP(side);
+    if (!side) return;
+    UI.choice = null;
+    const cards = Object.entries(moves).map(([id,[name,cost,desc]]) =>
+      `<button class="choice" data-action="${id}" aria-pressed="false" ${ep < cost ? "disabled" : ""}>
+        <span class="who">${name}<span class="gold">${cost} EP</span></span>
+        <span class="meta">${ep < cost ? "还差 "+(cost-ep)+" EP · " : ""}${desc}</span></button>`).join("");
+    openModal(`<h2>玩家 ${side} 的回合　<span class="gold">${ep} EP</span></h2>
+      <p>第 ${Math.floor(sim.tick/40)} 轮 · t${sim.tick}　当前得分　A ${NF.score(sim,"A")} / B ${NF.score(sim,"B")}</p>
+      <div class="actions">${cards}<button onclick="NFUI.vsEvolve()">打开进化树（${side}）↗</button></div>
+      <p class="small" id="vsSummary" aria-live="polite">选择一张行动卡，确认前可更换。交接时请另一位玩家移开视线。</p>
+      <button class="primary" id="confirmMove" disabled>确认行动</button>`, true);
+    dialog.querySelectorAll(".choice").forEach(card => card.onclick = () => {
+      UI.choice = card.dataset.action;
+      const [name,cost] = moves[UI.choice];
+      dialog.querySelectorAll(".choice").forEach(b => b.setAttribute("aria-pressed",b === card));
+      $("vsSummary").textContent = name+" · 支付 "+cost+" EP，确认后不能撤销。";
+      $("confirmMove").disabled = false;
+    });
+    $("confirmMove").onclick = () => UI.vsAction(UI.choice);
   }
 
   UI.vsEvolve = function () { UI.evoReturnVS = true; openEvolve(UI.vsSide); };
   UI.vsAction = function (action) {
-    const sim = UI.sim;
-    const side = UI.vsSide;
+    const sim = UI.sim, side = UI.vsSide;
+    if (!side || !Object.hasOwn(moves, action) || !$("confirmMove")) return;
     const opp = side === "A" ? "B" : "A";
-    let ep = side === "A" ? sim.epA : sim.epB;
-    const cost = { theft: 8, gift: 5, poison: 10, protect: 6, skip: 0 }[action] || 0;
+    const ep = evoEP(side), cost = moves[action][1];
+
     if (ep < cost) { toast("EP 不足"); return; }
     if (side === "A") sim.epA -= cost; else sim.epB -= cost;
     if (action === "theft") {
@@ -502,63 +646,72 @@
         if (v > bestV) { bestV = v; best = reg.id; }
       }
       NF.applyPoison(sim, opp, [best], 0.55);
-      sim.regions[side === "A" ? sim.startRegion : (sim.startRegionB || sim.startRegion)].stability = NF.clamp(
-        sim.regions[side === "A" ? sim.startRegion : (sim.startRegionB || sim.startRegion)].stability + 0.05, 0, 1.2);
-      sim.poison++;
+      const home = sim.regions[side === "A" ? sim.startRegion : (sim.startRegionB ?? sim.startRegion)];
+      home.stability = NF.clamp(home.stability + 0.05, 0, 1.2);
+      NF.pushNews(sim, "【VS】" + side + " 在" + sim.regions[best].name + "对 " + opp + " 投毒。");
     } else if (action === "protect") {
       for (const reg of sim.regions) reg.stability = NF.clamp(reg.stability - 0.15, 0, 1.2);
       NF.pushNews(sim, "【VS】" + side + " 启动保护，所有地区稳定度 −15%。");
     } else {
       NF.pushNews(sim, "【VS】" + side + " 跳过了行动。");
     }
-    closeModal();
+    const delta = evoEP(side) - ep;
+    const result = `${side} · ${moves[action][0]}，EP ${ep} → ${evoEP(side)}（${delta > 0 ? "+" : ""}${delta}）`;
+    collectNews();
     if (side === "A") {
+      UI.feedback = result;
       UI.vsSide = "B";
-      openModal(`<h2>交接屏</h2><p>请玩家 A 把电脑交给玩家 B。</p><p class="small">玩家 B 的 EP：${sim.epB}</p><div class="row"><button class="primary" onclick="NFUI.vsHandoff()">我是 B，继续</button></div>`);
+      $("toast").classList.remove("show");
+      openModal(`<h2>交接屏 · 第 ${sim.tick/40} 轮</h2><p>玩家 A 的行动已保存。请把电脑交给玩家 B。</p>
+        <div class="row"><button class="primary" onclick="NFUI.vsHandoff()">我是 B，继续</button></div>`, true);
     } else {
+      UI.vsSide = null;
+      openModal(`<h2>第 ${sim.tick/40} 轮 · 行动结果</h2><p>${UI.feedback}</p><p>${result}</p>
+        <p class="small">当前余额　A ${sim.epA} EP / B ${sim.epB} EP　·　当前得分　A ${NF.score(sim,"A")} / B ${NF.score(sim,"B")}</p>
+        <button class="primary" onclick="closeModal()">继续模拟</button>`);
       sim.paused = false;
-      UI.lastTick = performance.now();
-      toast("行动结束，继续模拟");
+      $("btnPause").textContent = "暂停";
     }
     renderPanel();
   };
-
-  UI.vsHandoff = function () {
-    closeModal();
-    setTimeout(showVSAction, 50);
-  };
+  UI.vsHandoff = function () { if (UI.vsSide === "B") showVSAction(); };
 
   // ---------- end ----------
   function showEnd() {
     const sim = UI.sim;
     if (!sim) return;
-    const st = NF.stats(sim);
-    const scoreA = NF.score(sim, "A"), scoreB = NF.score(sim, "B");
-    const win = UI.mode === "vs" ? (scoreA >= scoreB) : (sim.winner === "A");
-    const timed = sim.tick >= sim.maxTicks;
-    const title = UI.mode === "vs"
-      ? (scoreA === scoreB ? "平局" : (scoreA > scoreB ? "玩家 A 胜" : "玩家 B 胜"))
-      : (timed
-        ? (sim.winner === "A" ? "胜利：A 评分更高" : "失败：B 评分更高")
-        : (sim.winner === "A" ? "胜利：A 排除了 B" : "失败：A 被压制"));
-    openModal(`
-      <h2>${title}</h2>
-      <p>tick ${sim.tick} · A 生物量 ${fmt(st.totalA)} · B 生物量 ${fmt(st.totalB)} · 平均资源 ${fmt(st.avgR)} · 平均稳定度 ${Math.round(st.avgS * 100)}%</p>
-      <p>评分：A <b>${scoreA}</b> · B <b>${scoreB}</b></p>
-      <p class="small">A：定殖 ${fmt(st.colonA)} · 竞争 ${fmt(st.compA)} · 消耗 ${fmt(st.consA)}；已进化 ${sim.evolvedA.size} 节点。</p>
-      <p class="small">新闻：${sim.news.slice(0, 3).map(n => n.text).join(" / ")}</p>
-      <div class="row"><button class="primary" onclick="NFUI.again()">再来一局</button><button onclick="NFUI.home()">返回主菜单</button></div>
-    `);
+    renderMap(); renderPanel();
+    const s = NF.stats(sim);
+    const [scoreA,scoreB] = ["A","B"].map(side => NF.score(sim,side));
+    const timed = sim.tick >= sim.maxTicks && sim.news[0].text.startsWith("【终局】");
+    const draw = timed && scoreA === scoreB && UI.mode === "vs";
+    const title = draw ? "平局" : UI.mode === "vs" ? "玩家 " + sim.winner + " 胜" : sim.winner === "A" ? "胜利 · 物种 A" : "失败 · 物种 B 胜";
+    const {totalA:a,totalB:b} = s;
+    const parts = [
+      ["生物量",a/(NF.CELLS*.5)*55,b/(NF.CELLS*.5)*55],
+      ["稳定度余量",(1-s.avgS)*20,(1-s.avgS)*20],
+      ["平均资源",s.avgR*15,s.avgR*15],
+      ["种群占比",a/(a+b+1e-9)*10,b/(a+b+1e-9)*10]
+    ];
+    const max = Math.max(1,...parts.flatMap(row=>row.slice(1)));
+    const meter = n => `<div class="meter"><div class="bar"><i style="width:${Math.max(0,n)/max*100}%"></i></div><b>${fmt(n,1)}</b></div>`;
+    const events = UI.log.slice(1).filter(n=>n.text.startsWith("【")).slice(0,3);
+    openModal(`<h2>${title}　·　t${sim.tick}</h2>
+      <p>${escapeText(sim.news[0].text)}${timed && !draw && scoreA === scoreB ? " 同分按单人规则判 A 胜。" : ""}</p>
+      <div class="breakdown"><strong>得分</strong><strong class="mint">A　${scoreA}</strong><strong class="coral">B　${scoreB}</strong>
+        ${parts.map(([name,x,y])=>`<span>${name}</span>${meter(x)}${meter(y)}`).join("")}</div>
+      <p class="small">各项相加后四舍五入，上限 100。生物量 A ${fmt(a,0)} / B ${fmt(b,0)}，平均稳定度 ${fmt(s.avgS*100,1)}%。</p>
+      <h2>关键事件</h2><div class="small">${newsRows(events.length ? events : UI.log.slice(1,3))}</div>
+      <div class="row"><button class="primary" onclick="NFUI.again()">再来一局</button><button onclick="NFUI.home()">返回主菜单</button></div>`);
   }
 
   UI.again = function () {
-    closeModal();
-    if (UI.mode === "vs") showSetup("vs"); else showSetup("single");
+    const mode = UI.mode; UI.home(); showSetup(mode);
   };
   UI.home = function () {
     closeModal();
-    UI.sim = null; UI.mode = null;
-    $("start").classList.remove("hidden");
+    UI.sim = null; UI.mode = null; UI.vsSide = null; $("toast").classList.remove("show");
+    setMenu(true);
   };
 
   // ---------- buttons / help ----------
@@ -567,11 +720,11 @@
   $("btnHelp").addEventListener("click", () => {
     openModal(`
       <h2>怎么玩</h2>
-      <p><b>目标：</b>控制物种 A，在 64×64 网格（12 地区）里压制物种 B；稳定度到 100% 的地区会反过来抑制你。</p>
+      <p><b>目标：</b>单人控制 A。B 低于起始量的 4% 且 A 高于起始量的一半时获胜。A 低于起始量的 4% 或所有地区崩溃则失败。否则到 600 tick 比得分。</p>
       <p><b>实时：</b>可暂停/1x/2x/4x。地图上会冒金色 EP 气泡，点击收集；种群/资源也会自动给 EP。</p>
       <p><b>进化：</b>在扩散/竞争/适应三棵树里花 EP；有前置、费用递增、可退化。扩散=定殖，竞争=压制 B，适应=抗稳定度/气候。</p>
       <p><b>稳定度：</b>竞争压力越大、资源越少，地区稳定度越高；>30% 限流、>55% 投放 B、>80% 清除 A，到 100% 地区崩溃。</p>
-      <p><b>VS：</b>本地双人，每 40 tick 一个行动窗口：偷 EP / 赠送 / 投毒 / 保护；终局按种群/资源/稳定度评分。</p>
+      <p><b>VS：</b>本地双人，每 40 tick 暂停，轮流进化、确认行动。平时的气泡只给 A，双方都有自动收入。</p>
       <p><b>Agent：</b>用一句话改环境，先解析预览，确认后注入。</p>
       <div class="row"><button class="primary" onclick="closeModal()">明白了</button></div>
     `);
@@ -580,15 +733,8 @@
   $("btnAgent").addEventListener("click", openAgent);
   $("btnRestart").addEventListener("click", () => {
     if (!UI.sim) return;
-    openModal(`<h2>重开？</h2><p>当前这局会丢失。</p><div class="row"><button class="primary" onclick="NFUI.again()">重开</button><button onclick="closeModal()">取消</button></div>`);
+    openModal(`<h2>重开？</h2><p>当前这局会丢失。</p><div class="row"><button class="primary" onclick="NFUI.again()">重开</button><button onclick="NFUI.home()">返回主菜单</button><button onclick="closeModal()">取消</button></div>`);
   });
-
-  // ---------- resize ----------
-  function resize() {
-    const s = Math.min(2.2, (window.innerWidth - 24) / 1000, (window.innerHeight - 24) / 700);
-    $("stage").style.transform = "scale(" + s.toFixed(3) + ")";
-  }
-  window.addEventListener("resize", resize); resize();
 
   // ---------- error capture / auto ----------
   window.__errors = [];
@@ -609,17 +755,17 @@
   }
   if (q.get("auto") === "single") {
     const dist = q.get("dist") || "uniform";
-    const region = parseInt(q.get("region") || "5", 10);
+    const region = NF.clamp(parseInt(q.get("region") || "5", 10) || 0,0,NF.REGIONS-1);
     const sim = NF.createWorld({ mode: "single", startRegion: region, distribution: dist, seed: parseInt(q.get("seed") || "12345", 10) });
     UI.sim = sim; UI.mode = "single"; UI.speed = 1; UI.lastTick = performance.now();
     const steps = parseInt(q.get("steps") || "0", 10);
     for (let i = 0; i < steps && !sim.over; i++) NF.tick(sim);
-    $("start").classList.add("hidden"); closeModal();
-    $("hint").textContent = "点击地图上的 EP 气泡收集进化点；用“进化树”分配 EP。";
+    closeModal();
+    resetView();
     renderMap(); renderPanel();
-    if (q.get("modal") === "evolve") setTimeout(() => openEvolve("A"), 50);
-    if (q.get("modal") === "chart") setTimeout(openChart, 50);
-    if (q.get("modal") === "agent") setTimeout(() => {
+    if (!sim.over && q.get("modal") === "evolve") setTimeout(() => openEvolve("A"), 50);
+    if (!sim.over && q.get("modal") === "chart") setTimeout(openChart, 50);
+    if (!sim.over && q.get("modal") === "agent") setTimeout(() => {
       openAgent();
       if (q.get("cmd")) { const b = $("agentBox"); if (b) { b.value = q.get("cmd"); NFUI.parseAgent(); } }
       if (q.get("apply") === "1") setTimeout(() => NFUI.applyAgent(), 120);
@@ -630,10 +776,10 @@
     UI.sim = sim; UI.mode = "vs"; UI.speed = 1; UI.lastTick = performance.now();
     const steps = parseInt(q.get("steps") || "0", 10);
     for (let i = 0; i < steps && !sim.over; i++) NF.tick(sim);
-    $("start").classList.add("hidden"); closeModal();
-    $("hint").textContent = "双人：每 40 tick 一个决策窗口，交接屏防偷看；先排除对方或终局分高者胜。";
+    closeModal();
+    resetView();
     renderMap(); renderPanel();
-    if (q.get("modal") === "vs") {
+    if (!sim.over && q.get("modal") === "vs") {
       UI.vsSide = "A"; sim.paused = true;
       setTimeout(() => {
         showVSAction();
@@ -641,6 +787,10 @@
       }, 80);
     }
     if (sim.over) setTimeout(showEnd, 50);
+  }
+  if (UI.sim && q.get("paused") === "1" && !UI.sim.over) {
+    UI.sim.paused = true;
+    $("btnPause").textContent = "继续";
   }
   if (q.get("selftest") === "agent") {
     const cmds = [
@@ -683,11 +833,11 @@
     for (const dist of ["uniform", "patch", "gradient", "random"]) {
       let aWin = 0, bWin = 0, timer = 0, sumA = 0, sumB = 0;
       for (let seed = 1; seed <= 20; seed++) {
-        const sim = NF.createWorld({ mode: "single", startRegion: 5, distribution: dist, seed: seed * 97 });
-        for (let i = 0; i < 600 && !sim.over; i++) NF.tick(sim);
-        if (sim.tick >= sim.maxTicks) timer++;
-        if (sim.winner === "A") aWin++; else bWin++;
-        sumA += NF.score(sim, "A"); sumB += NF.score(sim, "B");
+        // Keep the original classroom benchmark comparable with the December 14 screenshots.
+        const run = baseline(dist,5,seed*97);
+        if (run.tick >= NF.MAX_TICKS) timer++;
+        if (run.winner === "A") aWin++; else bWin++;
+        sumA += run.a; sumB += run.b;
       }
       out.push({ dist, aWin, bWin, timer, avgA: +(sumA / 20).toFixed(1), avgB: +(sumB / 20).toFixed(1) });
     }

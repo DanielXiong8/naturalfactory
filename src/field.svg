@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720" fill="none">
+ <defs>
+  <linearGradient id="leaf" x2=".8" y2=".9"><stop stop-color="#8decc4"/><stop offset="1" stop-color="#208679"/></linearGradient>
+  <linearGradient id="shade" x2="1" y2=".7"><stop stop-color="#56bd9f"/><stop offset="1" stop-color="#14625d"/></linearGradient>
+  <linearGradient id="petal" x2=".5" y2="1"><stop stop-color="#ffb783"/><stop offset="1" stop-color="#e35c4b"/></linearGradient>
+  <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#96e9cb" opacity=".33"/></pattern>
+  <path id="land" d="M275 94C420 65 562 190 565 343S551 534 433 588 203 643 129 532 3 387 90 316 162 116 275 94Z"/>
+  <g id="leaflet">
+    <path d="M0 0Q-77-56-19-145Q5-170 1-207C87-127 63-49 0 0" fill="url(#leaf)"/>
+    <path d="M0 0Q-18-85 2-159Q-28-76 0 0" fill="#144b46"/>
+    <path d="M-5-34Q15-77 40-83M-6-60Q18-106 39-115M-6-90Q10-127 29-137M-7-47Q-18-74-39-80M-5-78Q-24-116-32-116M-4-103Q-15-127-23-132" stroke="#0d5144" stroke-width="1.8" opacity=".6"/>
+  </g>
+  <g id="frond" fill="url(#shade)">
+   <path d="M0 0Q-14-180 25-340" stroke="#78d9ad" stroke-width="4"/>
+   <path d="M-2-25Q-72-38-94-126Q-19-105-2-25M-2-64Q8-144 84-179Q64-99-2-64M-2-112Q-73-146-74-219Q-6-184-2-112M2-158Q36-233 91-241Q67-179 2-158M8-201Q-49-245-44-295Q14-252 8-201M13-234Q51-299 88-302Q61-248 13-234M24-328Q3-378 51-420Q52-365 24-328"/>
+  </g>
+  <g id="bloom">
+    <path id="p" fill="url(#petal)" d="M0 0C-27-22-68-90-29-118Q0-132 16-105C54-110 65-55 0 0"/>
+    <use href="#p" transform="rotate(60)"/><use href="#p" transform="rotate(120)"/>
+    <use href="#p" transform="rotate(180)"/><use href="#p" transform="rotate(240)"/><use href="#p" transform="rotate(300)"/>
+    <circle r="38" fill="#9a4a37"/><circle r="30" fill="#ffd075"/><circle r="18" stroke="#a45930" stroke-width="13" stroke-dasharray="2 7"/>
+  </g>
+ </defs>
+ <path d="M50 50H600V670H50Z" fill="url(#grid)"/>
+ <g stroke="#518e80" opacity=".52">
+  <use href="#land" transform="translate(-76 -90) scale(1.25)"/><use href="#land" transform="translate(-48 -58) scale(1.16)"/><use href="#land" transform="translate(-24 -29) scale(1.08)"/><use href="#land" fill="#123a3b"/><use href="#land" transform="translate(30 36) scale(.9)"/><use href="#land" transform="translate(60 72) scale(.8)"/>
+ </g>
+ <circle cx="331" cy="349" r="232" stroke="#86c7ad" stroke-dasharray="2 8"/>
+ <g transform="translate(314 564)"><use href="#frond" transform="rotate(-26)"/><use href="#frond" transform="rotate(31) scale(1.1)"/><use href="#frond" transform="rotate(70) scale(.73)"/></g>
+ <path d="M318 601Q328 357 374 250M316 563Q226 477 146 462" stroke="#b5e6ad" stroke-width="5"/>
+ <use href="#leaflet" transform="translate(313 531) rotate(-62) scale(1.16)"/>
+ <use href="#leaflet" transform="translate(328 520) rotate(62) scale(1.1)"/>
+ <use href="#leaflet" transform="translate(325 425) rotate(-28) scale(1.15)"/>
+ <use href="#leaflet" transform="translate(346 417) rotate(38) scale(.82)"/>
+ <use href="#leaflet" transform="translate(309 559) rotate(-86) scale(.67)"/>
+ <use href="#leaflet" transform="translate(321 568) rotate(91) scale(.78)"/>
+ <use href="#bloom" transform="translate(372 226) rotate(16) scale(.92)"/>
+ <use href="#bloom" transform="translate(169 447) rotate(-5) scale(.45)"/>
+ <g fill="#ffd47b"><circle cx="150" cy="254" r="8"/><circle cx="120" cy="277" r="3"/><circle cx="489" cy="435" r="10"/><circle cx="511" cy="422" r="4"/><circle cx="290" cy="610" r="5"/></g>
+ <g fill="#bedfd2" font-family="monospace" font-size="14" letter-spacing="2"><text x="128" y="193">A / 01</text><text x="469" y="546">B / 02</text></g>
+ <path stroke="#bedfd2" d="M125 203H189L243 259M467 525H516L516 484"/>
+</svg>

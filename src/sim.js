@@ -459,7 +459,8 @@
 
   NF.clickBubble = function (sim, x, y, radius) {
     radius = radius || 1.8;
-    for (let k = 0; k < sim.bubbles.length; k++) {
+    // 同格重叠时，画布最后画出的气泡在最上层。
+    for (let k = sim.bubbles.length - 1; k >= 0; k--) {
       const b = sim.bubbles[k];
       if (Math.abs(b.x - x) <= radius && Math.abs(b.y - y) <= radius) {
         sim.epA += b.value;
