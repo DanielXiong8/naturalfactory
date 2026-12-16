@@ -8,6 +8,8 @@
   NF.CELLS = NF.GRID * NF.GRID;
   NF.MAX_TICKS = 600;
   NF.TICK_MS = 200;
+  // 干旱期间资源再生乘数（2026-12-15 规则冻结：全图统一固定 ×0.45，不随语句强度变化）
+  NF.DROUGHT_REGEN = 0.45;
   NF.REGION_COLS = 4;
   NF.REGION_ROWS = 3;
   NF.REGIONS = NF.REGION_COLS * NF.REGION_ROWS;
@@ -281,7 +283,7 @@
     // 资源再生 + 消耗
     for (let i = 0; i < NF.CELLS; i++) {
       const reg = sim.regions[sim.regionId[i]];
-      const regen = 0.0022 * (reg.drought > 0 ? 0.45 : 1) * (1 + 0.3 * (sim.distribution === "patch" ? 0 : 0));
+      const regen = 0.0022 * (reg.drought > 0 ? NF.DROUGHT_REGEN : 1);
       let r = sim.R[i];
       r += regen * r * (1 - r) + 0.00015 * (1 - r);
       r -= 0.00045 * (sim.A[i] * sim.statsA.cons + sim.B[i] * sim.statsB.cons);
@@ -435,7 +437,9 @@
       NF.pushNews(sim, "【失败】所有地区稳定度崩溃，A 被全面抑制。");
     } else if (tick >= sim.maxTicks) {
       sim.over = true;
-      sim.winner = NF.score(sim, "A") >= NF.score(sim, "B") ? "A" : "B";
+      // 规则冻结（2026-12-15）：限时终局同分——单人判 A 胜（沿用既有），双人 VS 判平局（winner="draw"）
+      const scoreA = NF.score(sim, "A"), scoreB = NF.score(sim, "B");
+      sim.winner = scoreA > scoreB ? "A" : scoreB > scoreA ? "B" : (sim.mode === "vs" ? "draw" : "A");
       NF.pushNews(sim, "【终局】达到 " + sim.maxTicks + " tick，按种群/资源/稳定度评分。");
     }
   };
@@ -464,6 +468,8 @@
       const b = sim.bubbles[k];
       if (Math.abs(b.x - x) <= radius && Math.abs(b.y - y) <= radius) {
         sim.epA += b.value;
+        // 规则冻结（2026-12-15）：单人气泡归 A；VS 中气泡双方等值（点击一次 A/B 各 +value）
+        if (sim.mode === "vs") sim.epB += b.value;
         sim.bubbles.splice(k, 1);
         return b.value;
       }
@@ -546,6 +552,56 @@
       reg.coop = Math.max(reg.coop || 0, duration);
     }
     NF.pushNews(sim, "【合作】在 " + regionIds.map(i => sim.regions[i].name).join("、") + " 共享资源 " + duration + " tick。");
+  };
+
+  // T18 实验 1 数据口径：不操作 A 的基线局（600 tick），返回验证实验设计 §7 CSV 所需的全部指标。
+  // 说明：exclusion_tick 取「对手生物量首次 < 初始量 4%」的 tick，未发生记 600；
+  //      collapse_tick 取首个地区稳定度 ≥100% 的 tick，未发生记「无」；
+  //      全图崩溃导致的提前失败（无 <4% 排斥）记为「B 排斥 A」，exclusion_tick 记结束 tick。
+  NF.runBaseline = function (opts) {
+    opts = opts || {};
+    const dist = opts.distribution || "uniform";
+    const region = opts.startRegion != null ? opts.startRegion : 5;
+    const seed = opts.seed != null ? opts.seed : 1;
+    const sim = NF.createWorld({ mode: "single", startRegion: region, distribution: dist, seed });
+    let peak = 0, collapseTick = null, bBelow = null, aBelow = null;
+    while (!sim.over && sim.tick < sim.maxTicks) {
+      NF.tick(sim);
+      for (const reg of sim.regions) if (reg.stability > peak) peak = reg.stability;
+      if (collapseTick == null && sim.regions.some(r => r.collapsed)) collapseTick = sim.tick;
+      const tot = NF.total(sim);
+      if (bBelow == null && tot.b < sim.totalB0 * 0.04) bBelow = sim.tick;
+      if (aBelow == null && tot.a < sim.totalA0 * 0.04) aBelow = sim.tick;
+    }
+    const tot = NF.total(sim);
+    let outcome = "共存", exclusionTick = NF.MAX_TICKS;
+    if (bBelow != null || aBelow != null) {
+      if (bBelow != null && (aBelow == null || bBelow <= aBelow)) {
+        outcome = "A 排斥 B"; exclusionTick = bBelow;
+      } else {
+        outcome = "B 排斥 A"; exclusionTick = aBelow;
+      }
+    } else if (sim.tick < sim.maxTicks) {
+      outcome = "B 排斥 A"; exclusionTick = sim.tick;
+    }
+    return {
+      distribution: dist,
+      start_region: region,
+      seed,
+      tick: sim.tick,
+      winner: sim.winner,
+      final_A: +tot.a.toFixed(2),
+      final_B: +tot.b.toFixed(2),
+      outcome,
+      exclusion_tick: exclusionTick,
+      stability_peak: +peak.toFixed(3),
+      collapse_tick: collapseTick == null ? "无" : collapseTick,
+      avgR: +tot.avgR.toFixed(3),
+      score_A: NF.score(sim, "A"),
+      score_B: NF.score(sim, "B"),
+      a: NF.score(sim, "A"),
+      b: NF.score(sim, "B")
+    };
   };
 
 })();

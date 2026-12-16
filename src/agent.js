@@ -46,7 +46,7 @@
     return ids.map(i => NF.REGION_NAMES[i]).join("、");
   }
 
-  NF.agentPrompt = "试试：北方干旱 50 tick，资源再生减半 / 东区关闭走廊 30 tick / 在南区投放物种 B / 西区启动保护区 / 把资源向中央聚集";
+  NF.agentPrompt = "试试：北方干旱 50 tick / 东区关闭走廊 30 tick / 在南区投放物种 B / 西区启动保护区 / 把资源向中央聚集";
 
   NF.parseCommand = function (raw) {
     const text = String(raw || "").trim();
@@ -67,7 +67,8 @@
 
     if (/干旱|旱灾|降水减少|少雨|缺水/.test(text)) {
       if (!ids.length) return { ok: false, clarify: "干旱区域不明确：北/南/东/西/中，还是全图？", raw: text };
-      const regen = /减半|一半/.test(text) ? 0.5 : (/减少|降低/.test(text) ? NF.clamp(1 - inten, 0.1, 0.9) : 0.6);
+      // 规则冻结（2026-12-15）：干旱再生系数固定 ×0.45（NF.DROUGHT_REGEN），语句里的“减半/减少”等只作定性描述
+      const regen = NF.DROUGHT_REGEN;
       return { ok: true, raw: text, event: { type: "drought", regionIds: ids, regionLabel: regionLabel(ids), regen, duration: dur } };
     }
 

@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>自然工厂 · 空间种群竞争</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%BF%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="src/ui.css">
 </head>
 <body>
@@ -37,7 +38,7 @@
         <div id="legend" class="row"></div>
         <div class="row"><span>平均稳定度 <b id="labS"></b></span><span>崩溃 <b id="hCollapsed"></b> / 12</span></div>
         <div class="bar threshold"><i id="barS"></i></div>
-        <div class="row small"><span>30% 限流</span><span>55% 投放 B</span><span>80% 清除</span><span>100% 崩溃</span></div>
+        <div class="row small" title="各地区独立触发，同一反应不会反复触发"><span>各区</span><span class="blue">&gt;30% 限流</span><span class="gold">&gt;55% 投放 B</span><span class="coral">&gt;80% 清除</span><span class="coral">≥100% 崩溃</span></div>
       </section>
       <section>
         <div class="row"><h2>物种 A · 属性</h2><span id="score"></span></div>
@@ -50,6 +51,7 @@
       <section>
         <div class="row"><h2>地区警戒</h2><span class="small" id="regionDetail"></span></div>
         <div id="regions"></div>
+        <div id="regionEvent" class="small"></div>
       </section>
       <section id="log">
         <div class="row"><h2>生态新闻</h2><button class="link" id="btnNews">全部记录 ↗</button></div>

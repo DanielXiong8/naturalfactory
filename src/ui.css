@@ -24,6 +24,7 @@ button.warn{background:#6a3630}
 button.active,.group button.active{background:#305453;color:#fff;border-color:var(--mint)}
 .mint,.logo{color:var(--mint)}
 .coral{color:var(--coral)}
+.blue{color:var(--blue)}
 .gold,.gold b{color:var(--gold)}
 .small,small{font-size:.86rem;color:var(--muted)}
 .row,#top,#bottom{display:flex;align-items:center;justify-content:space-between;gap:.45rem}
@@ -53,6 +54,11 @@ section{background:var(--paper);border-radius:.72rem;padding:.54rem .78rem;font-
 #regions{display:grid;grid-template-columns:repeat(2,1fr);gap:.08rem .72rem;margin-top:.25rem}
 .rg{display:flex;justify-content:space-between;background:none;border:1px solid transparent;border-radius:.22rem;padding:.06rem .25rem;font-weight:400;font-size:.9rem;line-height:1.42}
 .rg.selected{background:#21484b;border-color:#4f7878;color:white}
+.rg{align-items:center;gap:.34rem}
+.rg span:last-child{width:5.6rem;text-align:right}
+.rg .bar{flex:1;margin:0;height:.32rem}
+#regionEvent:not(:empty)::before{content:"事件剩余 tick · "}
+#regionEvent{color:var(--gold)}
 #log{flex:1;min-height:0;display:flex;flex-direction:column}
 #news{overflow:auto;font-size:.91rem;overflow-wrap:anywhere}
 #news div{padding-top:.24rem}
@@ -96,6 +102,12 @@ dialog.private::backdrop{background:var(--bg)}
 .node .c{color:var(--gold);font-size:.9rem}
 .node.evolved,.choice[aria-pressed="true"]{background:#154239;border-color:var(--mint)}
 .node.evolved .c{color:var(--mint)}
+.node.evolved small{color:var(--mint)}
+.node.ready small{color:var(--gold)}
+.node.ready{border-color:#9a833f}
+.nodeTip{display:none;background:#092326;color:var(--text);font-size:.9rem;font-weight:400;
+  border-radius:.42rem;padding:.35rem .65rem;pointer-events:none}
+.treeHint{font-size:.9rem;padding:.35rem .65rem;border-left:.2rem solid var(--mint);background:#092326}
 .node.locked{background:#162d30;color:var(--muted);cursor:help}
 .node.locked .c{color:var(--muted)}
 .node{position:relative}
@@ -128,6 +140,8 @@ dialog #toast{top:.6rem;white-space:nowrap}
   #modal{padding:1rem}
   .treeGrid,.actions,.batchRuns{grid-template-columns:1fr}
   .node:before{display:none}
+  .node:focus .nodeTip{display:block;margin-top:.45rem}
+  .treeHint{display:none}
   .preview{grid-template-columns:1fr}
   .preview canvas{width:12rem}
   .breakdown{grid-template-columns:5rem 1fr 1fr;gap:.4rem}
