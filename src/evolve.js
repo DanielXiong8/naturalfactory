@@ -22,7 +22,7 @@
         { id: "c1a", tier: 1, name: "资源效率", cost: 5, desc: "资源消耗 -10%，定殖 +5%", effects: { cons: -0.10, colon: 0.05 } },
         { id: "c1b", tier: 1, name: "毒素", cost: 6, desc: "竞争压力 +18%", effects: { comp: 0.18 } },
         { id: "c2a", tier: 2, name: "深度开采", cost: 10, req: "c1a", desc: "资源消耗 +20%，竞争压力 +8%", effects: { cons: 0.20, comp: 0.08 } },
-        { id: "c2b", tier: 2, name: "抑制素", cost: 10, req: "c1b", desc: "竞争压力 +22%，B 定殖 -10%", effects: { comp: 0.22, suppressB: 0.10 } },
+        { id: "c2b", tier: 2, name: "抑制素", cost: 10, req: "c1b", desc: "竞争压力 +22%，A 对 B 压制 +10%", effects: { comp: 0.22, suppressB: 0.10 } },
         { id: "c3a", tier: 3, name: "排斥", cost: 20, req: "c2a", desc: "竞争压力 +30%，资源消耗 +10%", effects: { comp: 0.30, cons: 0.10 } },
         { id: "c3b", tier: 3, name: "生态位扩张", cost: 20, req: "c2b", desc: "竞争压力 +25%，定殖 +10%", effects: { comp: 0.25, colon: 0.10 } }
       ]

@@ -6,7 +6,7 @@
 
   const REGION_WORDS = [
     { words: ["北原"], ids: [0] }, { words: ["北岭"], ids: [1] }, { words: ["北泽"], ids: [2] }, { words: ["北林"], ids: [3] },
-    { words: ["西丘"], ids: [4] }, { words: ["中央"], ids: [5, 6] }, { words: ["东谷"], ids: [6] }, { words: ["东岸"], ids: [7] },
+    { words: ["西丘"], ids: [4] }, { words: ["中央"], ids: [5] }, { words: ["东谷"], ids: [6] }, { words: ["东岸"], ids: [7] },
     { words: ["南沙"], ids: [8] }, { words: ["南野"], ids: [9] }, { words: ["南湖"], ids: [10] }, { words: ["南湾"], ids: [11] }
   ];
 
@@ -17,7 +17,7 @@
     if (text.includes("南")) [8, 9, 10, 11].forEach(i => out.add(i));
     if (text.includes("东")) [3, 7, 11].forEach(i => out.add(i));
     if (text.includes("西")) [0, 4, 8].forEach(i => out.add(i));
-    if (text.includes("中")) [5, 6].forEach(i => out.add(i));
+    if (text.includes("中")) out.add(5);
     if (/全部|所有|全区|全图|整个/.test(text)) for (let i = 0; i < 12; i++) out.add(i);
     return Array.from(out);
   }
@@ -74,7 +74,7 @@
 
     if (/关闭|封路|隔离|走廊|封锁/.test(text)) {
       if (!ids.length) return { ok: false, clarify: "关闭走廊的区域不明确：北/南/东/西/中，还是全图？", raw: text };
-      return { ok: true, raw: text, event: { type: "close_corridor", regionIds: ids, regionLabel: regionLabel(ids), permeability: 0.2, duration: dur } };
+      return { ok: true, raw: text, event: { type: "close_corridor", regionIds: ids, regionLabel: regionLabel(ids), permeability: 0.1, duration: dur } };
     }
 
     if (/(投放|引入|释放|加入).*(B|乙|物种B|竞争者)/.test(text) || /(B|乙|物种B).*(投放|引入|释放)/.test(text)) {
@@ -91,13 +91,13 @@
 
     if (/清除|净化|消灭|减少|削减/.test(text) && /(A|甲|物种A)/.test(text)) {
       if (!ids.length) return { ok: false, clarify: "清除 A 的区域不明确：北/南/东/西/中，还是全图？", raw: text };
-      const fraction = /(\d+)\s*%/.test(text) ? NF.clamp(intensity(text, 0.25), 0.05, 0.6) : 0.25;
+      const fraction = /(\d+)\s*%/.test(text) ? NF.clamp(intensity(text, 0.3), 0.05, 0.6) : 0.3;
       return { ok: true, raw: text, event: { type: "cull", target: "A", regionIds: ids, regionLabel: regionLabel(ids), fraction, duration: 0 } };
     }
 
     if (/资源/.test(text) && /(中央|中心|聚集|集中|改道|均匀)/.test(text)) {
       const pattern = /(中央|中心|聚集|集中|改道)/.test(text) ? "center" : "uniform";
-      const strength = /(\d+)\s*%/.test(text) ? NF.clamp(intensity(text, 0.7), 0.2, 1) : 0.7;
+      const strength = /(\d+)\s*%/.test(text) ? NF.clamp(intensity(text, 0.8), 0.2, 1) : 0.8;
       return { ok: true, raw: text, event: { type: "resource_shift", pattern, strength, regionIds: ids, regionLabel: regionLabel(ids), duration: 0 } };
     }
 
@@ -131,7 +131,7 @@
       case "cooperation": NF.applyCooperation(sim, ev.regionIds, ev.benefit, ev.duration); break;
       case "climate":
         for (const id of ev.regionIds) sim.regions[id].climate = ev.climate;
-        NF.pushNews(sim, "【环境】" + ev.regionLabel + " 气候转为 " + (NF.CLIMATE_CN[ev.climate] || ev.climate) + "。");
+        NF.pushNews(sim, "【环境】" + ev.regionLabel + " 气候转为 " + (NF.CLIMATE_CN[ev.climate] || ev.climate) + "。", ev.regionIds);
         break;
       default:
         NF.pushNews(sim, "【Agent】未识别事件：" + ev.type);

@@ -82,6 +82,7 @@
       regions: [],
       bubbles: [],
       news: [],
+      fullNews: !!opts.fullNews,
       history: [],
       trace: [],
       epA: 12,
@@ -95,6 +96,7 @@
       capA: null,
       capB: null,
       winner: null,
+      endReason: null,
       over: false,
       speed: 1,
       paused: false,
@@ -185,8 +187,8 @@
     sim.totalB0 = sumArr(sim.B);
     NF.recalc(sim, "A");
     NF.recalc(sim, "B");
-    NF.pushNews(sim, "物种 A 在 " + sim.regions[sim.startRegion].name + " 定殖；B 已在其他地区出现。");
-    NF.pushNews(sim, "目标：压制 B 或撑到终局；稳定度 100% 会被地区抑制。");
+    NF.pushNews(sim, "物种 A 在" + sim.regions[sim.startRegion].name + "定殖，B 在" + sim.regions[sim.startRegionB].name + "定殖。", [sim.startRegion, sim.startRegionB]);
+    NF.pushNews(sim, "单区崩溃只压制当地 A。全部地区崩溃才会因此判负。");
     return sim;
   };
 
@@ -197,10 +199,10 @@
   }
   NF.sumArr = sumArr;
 
-  NF.pushNews = function (sim, text) {
-    sim.news.unshift({ tick: sim.tick, text });
-    if (sim.news.length > 30) sim.news.pop();
-    if (sim.news.length > 8) sim.news.length = 8;
+  NF.pushNews = function (sim, text, regionIds = [], reaction = "") {
+    // 交互局和复现局从第一步起保留完整记录。批量计算只需要最近 8 条。
+    sim.news.unshift({ tick: sim.tick, text, regionIds, reaction });
+    if (!sim.fullNews && sim.news.length > 8) sim.news.length = 8;
   };
 
   NF.regionCells = function (id) {
@@ -249,20 +251,19 @@
     };
   };
 
-  NF.score = function (sim, side) {
-    const t = NF.total(sim);
-    let s = 0;
-    for (const reg of sim.regions) s += reg.stability;
-    const avgS = s / NF.REGIONS;
-    const own = side === "A" ? t.a : t.b;
-    const opp = side === "A" ? t.b : t.a;
-    const total = own + opp + 1e-9;
-    return Math.min(100, Math.round(
-      (own / (NF.CELLS * 0.5)) * 55 +
-      (1 - avgS) * 20 +
-      (t.avgR) * 15 +
-      (own / total) * 10
-    ));
+  // 结算面板与判定共用未舍入的分项，最终得分只舍入一次。
+  NF.scoreBreakdown = function (sim, side, stats = NF.stats(sim)) {
+    const own = side === "A" ? stats.totalA : stats.totalB;
+    const biomass = (own / (NF.CELLS * 0.5)) * 55;
+    const stability = (1 - stats.avgS) * 20;
+    const resource = stats.avgR * 15;
+    const share = (own / (stats.totalA + stats.totalB + 1e-9)) * 10;
+    const total = Math.min(100, Math.round(biomass + stability + resource + share));
+    return { biomass, stability, resource, share, total };
+  };
+
+  NF.score = function (sim, side, stats) {
+    return NF.scoreBreakdown(sim, side, stats).total;
   };
 
   NF.tick = function (sim) {
@@ -358,14 +359,14 @@
       reg.alert = reg.stability;
       if (reg.stability >= 1) {
         reg.collapsed = true;
-        NF.pushNews(sim, "【崩溃】" + reg.name + " 稳定度 100%，地区开始全面抑制 A。");
+        NF.pushNews(sim, "【崩溃】" + reg.name + "稳定度达到 100%，当地持续压制 A。", [reg.id], "collapse");
       } else if (reg.stability > 0.8 && reg.reactStage < 3) {
         reg.reactStage = 3;
         reg.cull = 80;
         const cells = NF.regionCells(reg.id);
         const cull = 1 - 0.25 * (1 - (sim.statsA.cullResist || 0));
         for (const i of cells) sim.A[i] *= cull;
-        NF.pushNews(sim, "【清除】" + reg.name + " 启动清除行动，A 局部减少 25%。");
+        NF.pushNews(sim, "【清除】" + reg.name + "稳定度超过 80%，当地 A 减少 " + Math.round((1-cull)*1000)/10 + "%。", [reg.id], "cull");
       } else if (reg.stability > 0.55 && reg.reactStage < 2) {
         reg.reactStage = 2;
         const cells = NF.regionCells(reg.id);
@@ -373,11 +374,11 @@
         for (const i of cells) {
           if (sim.rng() < 0.18) { sim.B[i] = NF.clamp(sim.B[i] + 0.25, 0, 1); added++; }
         }
-        NF.pushNews(sim, "【投放 B】" + reg.name + " 引入物种 B（" + added + " 格）。");
+        NF.pushNews(sim, "【投放 B】" + reg.name + "稳定度超过 55%，向 " + added + " 格投放 B。", [reg.id], "introduce");
       } else if (reg.stability > 0.3 && reg.reactStage < 1) {
         reg.reactStage = 1;
         reg.closed = 90;
-        NF.pushNews(sim, "【限流】" + reg.name + " 关闭走廊 90 tick，跨区扩散下降。");
+        NF.pushNews(sim, "【限流】" + reg.name + "超过 30%，跨区扩散受限 90 tick。", [reg.id], "limit");
       }
     }
 
@@ -428,19 +429,25 @@
     const collapsed = sim.regions.filter(r => r.collapsed).length;
     if (tot.b < sim.totalB0 * 0.04 && tot.a > sim.totalA0 * 0.5) {
       sim.over = true; sim.winner = "A";
-      NF.pushNews(sim, "【胜利】B 已被压制到 4% 以下，A 控制了栖息地。");
+      sim.endReason = "suppression";
+      NF.pushNews(sim, "【胜利】B 低于初始量的 4%，A 仍高于初始量的 50%。");
     } else if (tot.a < sim.totalA0 * 0.04) {
       sim.over = true; sim.winner = "B";
-      NF.pushNews(sim, "【失败】A 被压制到 4% 以下。");
+      sim.endReason = "depletion";
+      NF.pushNews(sim, "【失败】A 的生物量已低于初始量的 4%。");
     } else if (collapsed >= NF.REGIONS) {
       sim.over = true; sim.winner = "B";
+      sim.endReason = "collapse";
       NF.pushNews(sim, "【失败】所有地区稳定度崩溃，A 被全面抑制。");
     } else if (tick >= sim.maxTicks) {
       sim.over = true;
+      sim.endReason = "score";
       // 规则冻结（2026-12-15）：限时终局同分——单人判 A 胜（沿用既有），双人 VS 判平局（winner="draw"）
       const scoreA = NF.score(sim, "A"), scoreB = NF.score(sim, "B");
       sim.winner = scoreA > scoreB ? "A" : scoreB > scoreA ? "B" : (sim.mode === "vs" ? "draw" : "A");
-      NF.pushNews(sim, "【终局】达到 " + sim.maxTicks + " tick，按种群/资源/稳定度评分。");
+      const verdict = scoreA === scoreB ? (sim.mode === "vs" ? "双人同分，判为平局" : "单人同分，A 胜")
+        : sim.winner + " 领先 " + Math.abs(scoreA-scoreB) + " 分";
+      NF.pushNews(sim, "【终局】达到 " + sim.maxTicks + " tick，" + verdict + "。");
     }
   };
 
@@ -479,12 +486,12 @@
 
   NF.applyDrought = function (sim, regionIds, duration) {
     for (const id of regionIds) sim.regions[id].drought = Math.max(sim.regions[id].drought, duration);
-    NF.pushNews(sim, "【环境】" + regionIds.map(i => sim.regions[i].name).join("、") + " 干旱 " + duration + " tick。");
+    NF.pushNews(sim, "【环境】" + regionIds.map(i => sim.regions[i].name).join("、") + " 干旱 " + duration + " tick。", regionIds);
   };
 
   NF.applyClose = function (sim, regionIds, duration) {
     for (const id of regionIds) sim.regions[id].closed = Math.max(sim.regions[id].closed, duration);
-    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 关闭走廊 " + duration + " tick。");
+    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 关闭走廊 " + duration + " tick。", regionIds);
   };
 
   NF.applyIntroduceB = function (sim, regionIds, amount) {
@@ -492,7 +499,7 @@
       const cells = NF.regionCells(id);
       for (const i of cells) if (sim.rng() < 0.18) sim.B[i] = NF.clamp(sim.B[i] + amount, 0, 1);
     }
-    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 投放物种 B。");
+    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 投放物种 B。", regionIds);
   };
 
   NF.applyProtect = function (sim, regionIds, stability) {
@@ -501,16 +508,16 @@
       reg.stability = NF.clamp(reg.stability + stability, 0, 1.2);
       reg.protect = 60;
     }
-    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 启动保护区，稳定度 +" + Math.round(stability * 100) + "%。");
+    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 启动保护区，稳定度 +" + Math.round(stability * 100) + " 个百分点。", regionIds);
   };
 
   NF.applyCull = function (sim, regionIds, fraction) {
+    const eff = fraction * (1 - (sim.statsA.cullResist || 0));
     for (const id of regionIds) {
       const cells = NF.regionCells(id);
-      const eff = fraction * (1 - (sim.statsA.cullResist || 0));
       for (const i of cells) sim.A[i] *= (1 - eff);
     }
-    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 清除 A 种群 " + Math.round(fraction * 100) + "%。");
+    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 清除 A 种群 " + Math.round(eff * 1000)/10 + "%。", regionIds);
   };
 
   NF.applyResourceShift = function (sim, pattern, strength) {
@@ -541,7 +548,7 @@
       for (const i of cells) arr[i] *= (1 - intensity * 0.25);
     }
     sim.poison++;
-    NF.pushNews(sim, "【投毒】对 " + targetSide + " 的地区投放毒物，稳定度上升。");
+    NF.pushNews(sim, "【投毒】在" + regionIds.map(i => sim.regions[i].name).join("、") + "对 " + targetSide + " 投毒，稳定度上升。", regionIds);
   };
 
   NF.applyCooperation = function (sim, regionIds, benefit, duration) {
@@ -551,7 +558,7 @@
       reg.protect = Math.max(reg.protect, 0);
       reg.coop = Math.max(reg.coop || 0, duration);
     }
-    NF.pushNews(sim, "【合作】在 " + regionIds.map(i => sim.regions[i].name).join("、") + " 共享资源 " + duration + " tick。");
+    NF.pushNews(sim, "【合作】在 " + regionIds.map(i => sim.regions[i].name).join("、") + " 共享资源 " + duration + " tick。", regionIds);
   };
 
   // T18 实验 1 数据口径：不操作 A 的基线局（600 tick），返回验证实验设计 §7 CSV 所需的全部指标。
