@@ -35,9 +35,10 @@
     return String(str).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
   }
   // 模态决策期间冻结时钟，保留玩家原来的暂停选择。
-  function openModal(html, privateView = false) {
+  function openModal(html, privateView = false, kind = "") {
     $("toast").classList.remove("show");
     dialog.classList.toggle("private", privateView);
+    dialog.classList.toggle("evolve", kind === "evolve");
     dialog.setAttribute("closedby", (privateView || UI.sim?.over) ? "none" : "closerequest");
     $("modal").innerHTML = html;
     $("modal").querySelector("h2").id = "modalHeading";
@@ -472,6 +473,12 @@
       renderRecentNews(UI.log.slice(0,4));
       $("news").scrollTop = 0;
     }
+    const latest = UI.log && UI.log[0];
+    const ticker = latest ? "t" + latest.tick + " · " + latest.text : "";
+    if (UI.lastTicker !== ticker) {
+      UI.lastTicker = ticker;
+      $("tickerText").textContent = ticker || "选择起点 · 收集 EP · 进化三树 · 观察稳定度";
+    }
     $("hint").textContent = hintText(sim);
   }
 
@@ -546,7 +553,7 @@
       const detail = owned ? (check.ok ? "退化后余额 " + (evoEP(side)+refund) + " EP" : "请先退化「"+next.name+"」")
         : "基础 " + n.cost + " + 已进化 " + set.size + " = " + cost + " EP";
       return `<button id="node-${n.id}" class="node ${owned ? "evolved" : check.ok ? "ready" : "locked"}" aria-describedby="tip-${n.id}" aria-disabled="${!check.ok}" onclick="NFUI.evoClick('${n.id}')">
-        <span class="n">${n.tier}　${n.name}<small>${state}</small></span>
+        <span class="n"><i class="tierHex" aria-hidden="true">${n.tier}</i>${n.name}<small>${state}</small></span>
         <span class="d">${n.desc}</span><span class="c">${action}</span>
         <span id="tip-${n.id}" role="tooltip" class="nodeTip">${path}　·　${detail}</span>
       </button>`;
@@ -554,10 +561,10 @@
     openModal(`<h2>进化树 · 物种 ${side}　<span class="gold">${evoEP(side)} EP</span></h2>
       <p class="small">${UI.trial ? trialText() : "已进化 "+set.size+" 个。费用随节点数增加，退化从末端开始，返还额见节点。"}</p>
       <div class="tabs">${tabs}</div>
-      <div class="treeHint">${tree.desc}</div>
       <div class="treeGrid">${nodes}</div>
+      <div class="treeHint">${tree.desc}</div>
       <div class="row"><button class="primary" onclick="NFUI.evoClose()">${UI.evoReturnVS ? "返回行动" : "关闭"}</button>
-        <span class="small">定殖 ${fmt(evoStats(side).colon)}　竞争 ${fmt(evoStats(side).comp)}　消耗 ${fmt(evoStats(side).cons)}</span></div>`, UI.evoReturnVS);
+        <span class="small">定殖 ${fmt(evoStats(side).colon)}　竞争 ${fmt(evoStats(side).comp)}　消耗 ${fmt(evoStats(side).cons)}</span></div>`, UI.evoReturnVS, "evolve");
     const hint = dialog.querySelector(".treeHint");
     for (const button of dialog.querySelectorAll(".node")) {
       button.onmouseenter = button.onfocus = () => {
@@ -568,7 +575,7 @@
   }
 
   UI.evoClose = function () {
-    if (UI.evoReturnVS) { UI.evoReturnVS = false; showVSAction(); }
+    if (UI.evoReturnVS) { UI.evoReturnVS = false; showVSAction(UI.choice); }
     else closeModal();
   };
   UI.selectTree = function (id) {
@@ -815,7 +822,7 @@
     protect: ["保护",6,"所有地区稳定度降低 15 个百分点，下限为零。"],
     skip: ["跳过",0,"本轮不消耗 EP。"]
   };
-  function showVSAction() {
+  function showVSAction(preselect = null) {
     const sim = UI.sim, side = UI.vsSide, ep = evoEP(side);
     if (!side) return;
     UI.choice = null;
@@ -825,6 +832,7 @@
         <span class="meta">${ep < cost ? "还差 "+(cost-ep)+" EP · " : ""}${desc}</span></button>`).join("");
     openModal(`<h2>玩家 ${side} 的回合　<span class="gold">${ep} EP</span></h2>
       <p>第 ${Math.floor(sim.tick/40)} 轮 · t${sim.tick}　当前得分　A ${NF.score(sim,"A")} / B ${NF.score(sim,"B")}</p>
+      <div class="small">${side === "A" ? "A 确认后交给 B，双方行动后公开结果。" : "B 确认后公开本轮结果。"}进化立即生效。</div>
       <div class="actions">${cards}<button onclick="NFUI.vsEvolve()">打开进化树（${side}）↗</button></div>
       <p class="small" id="vsSummary" aria-live="polite">选择一张行动卡，确认前可更换。交接时请另一位玩家移开视线。</p>
       <button class="primary" id="confirmMove" disabled>确认行动</button>`, true);
@@ -832,24 +840,33 @@
       UI.choice = card.dataset.action;
       const [name,cost] = moves[UI.choice];
       dialog.querySelectorAll(".choice").forEach(b => b.setAttribute("aria-pressed",b === card));
-      $("vsSummary").textContent = name+" · 支付 "+cost+" EP，确认后不能撤销。";
+      const balance = UI.choice === "theft" ? "先付 8，再取回至多 8 EP" : "本次行动后剩 "+(ep-cost)+" EP";
+      $("vsSummary").textContent = name+" · "+balance+"。确认后不能撤销。";
       $("confirmMove").disabled = false;
     });
     $("confirmMove").onclick = () => UI.vsAction(UI.choice);
+    // 预设和进化返回只选卡。重新计算余额，绝不替玩家确认。
+    if (preselect && Object.hasOwn(moves,preselect)) {
+      const card = dialog.querySelector(`[data-action="${preselect}"]`);
+      if (!card.disabled) card.click();
+      else $("vsSummary").textContent = moves[preselect][0]+" 还差 "+(moves[preselect][1]-ep)+" EP，请重新选择。";
+    }
   }
 
   UI.vsEvolve = function () { UI.evoReturnVS = true; openEvolve(UI.vsSide); };
   UI.vsAction = function (action) {
     const sim = UI.sim, side = UI.vsSide;
-    if (!side || !Object.hasOwn(moves, action) || !$("confirmMove")) return;
+    if (!side || !Object.hasOwn(moves, action) || action !== UI.choice || !$("confirmMove") || $("confirmMove").disabled) return;
     const opp = side === "A" ? "B" : "A";
     const ep = evoEP(side), cost = moves[action][1];
 
     if (ep < cost) { toast("EP 不足"); return; }
+    let detail = "双方 EP 不变";
     if (side === "A") sim.epA -= cost; else sim.epB -= cost;
     if (action === "theft") {
       const oppEP = opp === "A" ? sim.epA : sim.epB;
       const steal = Math.min(8, oppEP);
+      detail = `支付 ${cost} EP，取回 ${steal} EP。${opp} 的 EP 从 ${oppEP} 变为 ${oppEP-steal}`;
       if (opp === "A") sim.epA -= steal; else sim.epB -= steal;
       if (side === "A") sim.epA += steal; else sim.epB += steal;
       NF.pushNews(sim, "【VS】" + side + " 偷取 " + opp + " 的 " + steal + " EP。");
@@ -857,6 +874,7 @@
       sim.actionsB += side === "B" ? 1 : 0;
     } else if (action === "gift") {
       if (opp === "A") sim.epA += 5; else sim.epB += 5;
+      detail = `${opp} 收到 5 EP，合作计数加 1`;
       sim.cooperation++;
       NF.pushNews(sim, "【VS】" + side + " 向 " + opp + " 赠送 5 EP，合作 +1。");
     } else if (action === "poison") {
@@ -868,17 +886,22 @@
         if (v > bestV) { bestV = v; best = reg.id; }
       }
       NF.applyPoison(sim, opp, [best], 0.55);
+      detail = `${opp} 在${sim.regions[best].name}的生物量减少 13.75%，己方起点稳定度增加 5 个百分点`;
       const home = sim.regions[side === "A" ? sim.startRegion : (sim.startRegionB ?? sim.startRegion)];
       home.stability = NF.clamp(home.stability + 0.05, 0, 1.2);
       NF.pushNews(sim, "【VS】" + side + " 在" + sim.regions[best].name + "对 " + opp + " 投毒。", [best]);
     } else if (action === "protect") {
       for (const reg of sim.regions) reg.stability = NF.clamp(reg.stability - 0.15, 0, 1.2);
+      detail = "所有地区稳定度降低 15 个百分点，最低为 0";
       NF.pushNews(sim, "【VS】" + side + " 启动保护，所有地区稳定度 −15%。");
     } else {
       NF.pushNews(sim, "【VS】" + side + " 跳过了行动。");
     }
-    const delta = evoEP(side) - ep;
-    const result = `${side} · ${moves[action][0]}，EP ${ep} → ${evoEP(side)}（${delta > 0 ? "+" : ""}${delta}）`;
+    const result = `<div class="entry vsReceipt"><div class="newsHead">
+      <b class="${side === "A" ? "mint" : "coral"}">${side} · ${moves[action][0]}</b>
+      <span>行动时 EP　${ep} → ${evoEP(side)}</span></div>
+      <div class="small">${detail}</div></div>`;
+    UI.choice = null;
     if (side === "A") {
       UI.feedback = result;
       UI.vsSide = "B";
@@ -887,7 +910,7 @@
         <div class="row"><button class="primary" onclick="NFUI.vsHandoff()">我是 B，继续</button></div>`, true);
     } else {
       UI.vsSide = null;
-      openModal(`<h2>第 ${sim.tick/40} 轮 · 行动结果</h2><p>${UI.feedback}</p><p>${result}</p>
+      openModal(`<h2>第 ${sim.tick/40} 轮 · 行动结果</h2>${UI.feedback}${result}
         <p class="small">当前余额　A ${sim.epA} EP / B ${sim.epB} EP　·　当前得分　A ${NF.score(sim,"A")} / B ${NF.score(sim,"B")}</p>
         <button class="primary" onclick="closeModal()">继续模拟</button>`);
       sim.paused = false;
@@ -1025,8 +1048,7 @@
     if (!sim.over && q.get("modal") === "vs") {
       UI.vsSide = "A"; sim.paused = true;
       setTimeout(() => {
-        showVSAction();
-        if (q.get("act")) setTimeout(() => UI.vsAction(q.get("act")), 120);
+        showVSAction(q.get("act"));
       }, 80);
     }
     if (sim.over) setTimeout(showEnd, 50);

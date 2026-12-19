@@ -171,16 +171,80 @@ dialog #toast{top:.6rem;white-space:nowrap}
 .meter b{width:3.7rem;text-align:right}
 .meter:nth-child(3n) i{background:var(--coral)}
 #start:not(.hidden) ~ dialog #toast{max-width:90%}
+/* ---------- Plague Inc.-style HUD skeleton (2026-12-19) ---------- */
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+#top{background:linear-gradient(180deg,#081a1d,#0a2326);border-bottom:1px solid #3b5a5e;gap:.7rem;padding:0 .85rem;overflow:hidden}
+.hudLeft,.hudRight{display:flex;align-items:center;gap:.55rem;flex:none}
+.logo{display:inline-flex;align-items:center;gap:.35rem;font-size:1.18rem;letter-spacing:.06rem;white-space:nowrap}
+.logoMark{width:1.45rem;height:1.45rem;color:var(--mint)}
+.epBadge{display:inline-flex;align-items:center;gap:.28rem;padding:.16rem .68rem .16rem .42rem;border:1px solid #9a7c31;border-radius:1.1rem;background:radial-gradient(circle at 30% 30%,#2a3722,#152519);color:var(--gold);box-shadow:0 .12rem .45rem #00000055, inset 0 0 0 1px #ffffff08;line-height:1.2}
+.epBadge svg{width:1.25rem;height:1.25rem;color:var(--gold)}
+.epBadge span{font-size:.78rem;font-weight:700;letter-spacing:.08em;opacity:.9}
+.epBadge b{font-size:1.32rem;font-weight:800;color:var(--gold);text-align:right;min-width:1.3em}
+.ticker{flex:1;min-width:0;display:flex;align-items:center;gap:.5rem;padding:.26rem .7rem;background:#061518;border:1px solid #294347;border-radius:.45rem;overflow:hidden;font-size:.92rem}
+.tickerTag{flex:none;color:var(--gold);font-size:.76rem;font-weight:700;letter-spacing:.1em;padding-right:.45rem;border-right:1px solid #335054}
+#tickerText{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d9e8df}
+.hudRight .clock{font-size:.92rem;white-space:nowrap}
+.hudRight #btnPause{padding:.28rem .68rem}
+.hudRight .group{padding:.12rem}
+.hudRight .group button{padding:.22rem .5rem}
+#panel > section{background:linear-gradient(180deg,#133236,#0f292c);border:1px solid #2d4b4f;box-shadow:0 .16rem .42rem #04111355}
+#panel h2{display:flex;align-items:center;gap:.38rem;font-size:1rem;letter-spacing:.02rem}
+#panel h2:before{content:"";width:.28rem;height:.92rem;border-radius:.14rem;background:var(--mint);flex:none}
+#panel .defenseCard h2:before{background:var(--blue)}
+#panel .speciesCard h2:before{background:var(--gold)}
+.gaugeVal{color:var(--gold);font-size:1.12rem}
+.mapHud{position:absolute;left:.55rem;right:.55rem;bottom:.55rem;display:flex;align-items:center;justify-content:space-between;gap:.5rem;pointer-events:none}
+.mapHud #layers,.mapHud #legend{pointer-events:auto;background:#081c1fe6;border:1px solid #33545a;box-shadow:0 .15rem .5rem #02101288}
+.mapHud #layers{padding:.14rem}
+.mapHud #legend{margin:0;padding:.22rem .6rem;border-radius:.52rem;font-size:.85rem;gap:.55rem}
+#bottom{background:linear-gradient(180deg,#0b2326,#071719);border-top:1px solid #3b5a5e;padding:0 .8rem;gap:.55rem}
+#bottom #btnEvolve.bigAction{display:inline-flex;align-items:center;gap:.42rem;padding:.5rem 1.15rem;font-size:1.12rem;font-weight:800;letter-spacing:.03rem;border-radius:.7rem;box-shadow:0 .16rem 0 #1f6c59,0 .3rem .65rem #00000044}
+#bottom #btnEvolve.bigAction svg{width:1.4rem;height:1.4rem}
+.dockTools{display:flex;align-items:center;gap:.42rem;flex:none}
+.dockTools button{padding:.4rem .72rem;font-size:.92rem}
+dialog.evolve{width:54rem}
+dialog.evolve #modal h2{display:flex;align-items:center;gap:.45rem}
+dialog.evolve #modal h2 .gold{margin-left:auto;font-size:1.18rem;background:#262a16;border:1px solid #9a833f;border-radius:.6rem;padding:.08rem .65rem;white-space:nowrap}
+dialog.evolve .tabs{gap:.55rem;margin:.55rem 0 .65rem}
+dialog.evolve .tabs button{padding:.6rem .4rem;font-size:1.02rem;border:1px solid #3a5a5e;border-bottom-width:.22rem;background:#0d2427;border-radius:.55rem}
+dialog.evolve .tabs button:nth-child(1){border-bottom-color:#4ec9b0}
+dialog.evolve .tabs button:nth-child(2){border-bottom-color:#f2c14e}
+dialog.evolve .tabs button:nth-child(3){border-bottom-color:#b58cff}
+dialog.evolve .tabs button.active{background:#17433c;border-color:var(--mint);color:#fff;box-shadow:inset 0 0 0 1px #79edc333}
+dialog.evolve .treeGrid{gap:.7rem .85rem;margin:.35rem 0 .55rem}
+dialog.evolve .node{background:linear-gradient(180deg,#102c2f,#0c2326);border:1px solid #2f4d51;border-radius:.68rem;padding:.62rem .8rem}
+dialog.evolve .node .n{justify-content:flex-start;gap:.38rem;font-weight:700}
+dialog.evolve .node .n small{margin-left:auto;font-size:.82rem;font-weight:600;color:var(--muted);white-space:nowrap}
+.tierHex{display:inline-flex;align-items:center;justify-content:center;width:1.45rem;height:1.22rem;flex:none;background:#18383c;border:1px solid #557d81;color:var(--mint);font-style:normal;font-size:.8rem;font-weight:700;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+dialog.evolve .node.ready{border-color:#9a833f;background:linear-gradient(180deg,#172f2a,#0e2427)}
+dialog.evolve .node.ready .tierHex{border-color:#c9a64b;color:var(--gold)}
+dialog.evolve .node.evolved{border-color:var(--mint);background:linear-gradient(180deg,#17483e,#0e2e29)}
+dialog.evolve .node.evolved .tierHex{background:#1e5a4b;color:#dffff2}
+dialog.evolve .node.locked{background:#122a2d}
+dialog.evolve .treeHint{margin:.15rem 0 .6rem;padding:.42rem .72rem;min-height:2.2rem;display:flex;align-items:center;border:1px solid #2d4b4f;border-left:.22rem solid var(--mint);border-radius:.5rem;background:#082024;font-size:.9rem}
 @media (max-width:730px) and (orientation:portrait){
   :root{font-size:3.65vw}
   body{height:auto}
+  body{display:block}
   #stage{width:100%;height:auto;display:block}
   #main{grid-template-columns:1fr;padding:.6rem}
   #top,#bottom{flex-wrap:wrap;padding:.55rem}
   #top span{font-size:.85rem}
-  #bottom #hint{flex-basis:100%}
-  #bottom{position:sticky;bottom:0;background:var(--bg);gap:.15rem}
+  .hudLeft{flex:1 1 auto}
+  .hudRight{flex:1 1 auto;justify-content:flex-end}
+  .ticker{order:5;flex:1 1 100%}
+  .mapHud{left:.35rem;right:.35rem;bottom:.35rem;flex-wrap:wrap;gap:.25rem}
+  .mapHud #legend{font-size:.75rem;padding:.16rem .4rem;gap:.35rem}
+  #bottom{position:sticky;bottom:0;background:var(--bg);gap:.25rem;padding:.45rem .55rem}
   #bottom button{padding:.45rem}
+  #bottom #btnEvolve.bigAction{padding:.42rem .8rem;font-size:1rem}
+  .dockTools{flex:1;justify-content:flex-end;gap:.25rem}
+  .dockTools button{padding:.38rem .48rem;font-size:.85rem}
+  #bottom #hint{order:3;flex-basis:100%}
+  dialog.evolve .tabs{gap:.35rem}
+  dialog.evolve .tabs button{font-size:.95rem;padding:.5rem .2rem}
+  dialog.evolve .treeHint{display:none}
   #start{position:fixed;padding-left:2rem;background-position:39% center;background-image:linear-gradient(90deg,#0e292c 10%,#0e292cd9 58%,transparent),url(field.svg)}
   .foot{font-size:.8rem}
   #modal{padding:1rem}
