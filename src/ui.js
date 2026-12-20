@@ -225,10 +225,137 @@
   const layers = $("layers");
   let layer = "all", selected = null, focusEvent = null;
   const colors = ["#79edc3", "#ff997e", "#d4d89a"];
+  // ---------- 世界地图底图：大陆与海洋（视觉层；64×64 模拟网格与动力学保持不变） ----------
+  const WORLD_RES = 256;                 // 4 倍超采样：256×256 底图覆盖 64×64 数据格
+  const OCEAN = 65535;
+  const BLOCK_X = [0, 64, 128, 192, 256];
+  const BLOCK_Y = [0, 84, 168, 256];
+  const ROW_CELLS = [21, 21, 22];
+  const ROW_START = [0, 21, 42];
+  // 每个地区（4×3 块内的局部坐标 0..1）由若干软椭圆 metaball 拼成大陆/岛屿：
+  // [cx, cy, rx, ry, weight]。相邻块在共享边附近的椭圆相接，形成几块大陆；
+  // 其余为海洋：北原+西丘+南沙（西大陆）、北岭+中央+南野（中大陆）、
+  // 北泽+北林+东谷+东岸（东大陆）、南湖+南湾（南岛群）。
+  const CONTINENTS = [
+    [[0.52, 0.46, 0.38, 0.42, 1.0], [0.42, 0.22, 0.24, 0.20, 0.7], [0.80, 0.55, 0.22, 0.28, 0.75], [0.66, 0.88, 0.28, 0.28, 0.9]],
+    [[0.50, 0.45, 0.36, 0.38, 1.0], [0.42, 0.18, 0.22, 0.18, 0.7], [0.50, 0.86, 0.28, 0.26, 0.9]],
+    [[0.48, 0.50, 0.36, 0.36, 1.0], [0.82, 0.48, 0.22, 0.26, 0.85], [0.50, 0.86, 0.26, 0.24, 0.9], [0.42, 0.20, 0.22, 0.18, 0.7]],
+    [[0.50, 0.45, 0.34, 0.34, 1.0], [0.16, 0.48, 0.22, 0.24, 0.85], [0.44, 0.84, 0.24, 0.22, 0.9], [0.80, 0.72, 0.16, 0.18, 0.55]],
+    [[0.66, 0.12, 0.26, 0.24, 0.9], [0.46, 0.44, 0.36, 0.36, 1.0], [0.38, 0.78, 0.28, 0.30, 0.9]],
+    [[0.50, 0.12, 0.26, 0.22, 0.9], [0.50, 0.48, 0.38, 0.36, 1.0], [0.48, 0.82, 0.28, 0.24, 0.9]],
+    [[0.50, 0.12, 0.24, 0.22, 0.9], [0.46, 0.48, 0.32, 0.30, 0.95], [0.55, 0.80, 0.22, 0.18, 0.75], [0.84, 0.50, 0.20, 0.22, 0.8]],
+    [[0.44, 0.12, 0.22, 0.20, 0.9], [0.50, 0.46, 0.32, 0.32, 0.95], [0.16, 0.50, 0.20, 0.22, 0.8], [0.62, 0.78, 0.18, 0.18, 0.6]],
+    [[0.38, 0.12, 0.26, 0.22, 0.9], [0.44, 0.38, 0.36, 0.32, 1.0], [0.50, 0.72, 0.22, 0.22, 0.7]],
+    [[0.48, 0.12, 0.26, 0.22, 0.9], [0.50, 0.45, 0.34, 0.32, 1.0], [0.52, 0.78, 0.22, 0.20, 0.7]],
+    [[0.48, 0.46, 0.34, 0.30, 1.0], [0.18, 0.50, 0.20, 0.18, 0.7], [0.82, 0.50, 0.22, 0.22, 0.85]],
+    [[0.16, 0.50, 0.22, 0.22, 0.85], [0.52, 0.48, 0.32, 0.30, 1.0], [0.72, 0.76, 0.18, 0.16, 0.6]]
+  ];
+  const mapCell = new Uint16Array(WORLD_RES * WORLD_RES).fill(OCEAN);
+  const mapRegion = new Int8Array(WORLD_RES * WORLD_RES).fill(-1);
+  const regionAnchor = [];
+  const regionMask = [];
+  const landIdx = [];
+  const landSrc = [];
+  const mapEdge = document.createElement("canvas");
+  mapEdge.width = mapEdge.height = WORLD_RES;
+  (function buildWorld() {
+    for (let reg = 0; reg < NF.REGIONS; reg++) {
+      const col = reg % 4, row = Math.floor(reg / 4);
+      const x0 = BLOCK_X[col], x1 = BLOCK_X[col + 1];
+      const y0 = BLOCK_Y[row], y1 = BLOCK_Y[row + 1];
+      const w = x1 - x0, h = y1 - y0;
+      const blobs = CONTINENTS[reg];
+      let sx = 0, sy = 0, sw = 0;
+      for (const b of blobs) { sx += b[0] * b[4]; sy += b[1] * b[4]; sw += b[4]; }
+      regionAnchor[reg] = [(x0 + sx / sw * w) / WORLD_RES * 544, (y0 + sy / sw * h) / WORLD_RES * 544];
+      for (let y = y0; y < y1; y++) {
+        const v = (y - y0 + 0.5) / h;
+        for (let x = x0; x < x1; x++) {
+          const u = (x - x0 + 0.5) / w;
+          let f = 0;
+          for (const b of blobs) {
+            const dx = (u - b[0]) / b[2], dy = (v - b[1]) / b[3];
+            f += b[4] * Math.exp(-1.6 * (dx * dx + dy * dy));
+          }
+          f *= 0.93 + 0.09 * Math.sin(u * 19 + reg * 2.3) * Math.sin(v * 15 + reg * 1.7);
+          if (f < 0.34) continue;
+          const lx = Math.min(15, Math.floor(u * 16));
+          const ly = Math.min(ROW_CELLS[row] - 1, Math.floor(v * ROW_CELLS[row]));
+          const gx = col * 16 + lx, gy = ROW_START[row] + ly;
+          const p = y * WORLD_RES + x;
+          mapCell[p] = gy * 64 + gx;
+          mapRegion[p] = reg;
+        }
+      }
+    }
+    for (let p = 0; p < mapCell.length; p++) {
+      if (mapCell[p] !== OCEAN) { landIdx.push(p); landSrc.push(mapCell[p]); }
+    }
+    // 海岸线 + 地区边界（像素级描边，静态预计算）
+    const edgeCtx = mapEdge.getContext("2d");
+    const edgeImg = edgeCtx.createImageData(WORLD_RES, WORLD_RES);
+    for (let y = 0; y < WORLD_RES; y++) for (let x = 0; x < WORLD_RES; x++) {
+      const p = y * WORLD_RES + x;
+      if (mapRegion[p] < 0) continue;
+      let coast = false, border = false;
+      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= WORLD_RES || ny >= WORLD_RES) { coast = true; continue; }
+        const q = ny * WORLD_RES + nx;
+        if (mapRegion[q] < 0) coast = true;
+        else if (mapRegion[q] !== mapRegion[p]) border = true;
+      }
+      if (!coast && !border) continue;
+      const i = p * 4;
+      if (coast) { edgeImg.data[i] = 168; edgeImg.data[i+1] = 214; edgeImg.data[i+2] = 205; edgeImg.data[i+3] = 150; }
+      else { edgeImg.data[i] = 9; edgeImg.data[i+1] = 26; edgeImg.data[i+2] = 30; edgeImg.data[i+3] = 130; }
+    }
+    edgeCtx.putImageData(edgeImg, 0, 0);
+    // 事件高亮用地区蒙版
+    for (let reg = 0; reg < NF.REGIONS; reg++) {
+      const c = document.createElement("canvas"); c.width = c.height = WORLD_RES;
+      const g = c.getContext("2d");
+      const img = g.createImageData(WORLD_RES, WORLD_RES);
+      for (let p = 0; p < mapRegion.length; p++) {
+        if (mapRegion[p] !== reg) continue;
+        const i = p * 4;
+        img.data[i] = 255; img.data[i+1] = 207; img.data[i+2] = 101; img.data[i+3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      regionMask[reg] = c;
+    }
+  })();
+  UI.regionPoint = id => regionAnchor[id].slice();
+  // 海洋底图（渐变 + 淡经纬网 + 深浅斑块），静态绘制一次
+  const oceanBg = document.createElement("canvas");
+  oceanBg.width = oceanBg.height = 1088;
+  (function paintOcean() {
+    const g = oceanBg.getContext("2d");
+    const grad = g.createLinearGradient(0, 0, 0, 1088);
+    grad.addColorStop(0, "#0a2a38"); grad.addColorStop(0.55, "#082330"); grad.addColorStop(1, "#061a24");
+    g.fillStyle = grad; g.fillRect(0, 0, 1088, 1088);
+    g.strokeStyle = "rgba(120,180,190,0.10)"; g.lineWidth = 1.5;
+    for (let k = 1; k < 8; k++) {
+      const y = 1088 * k / 8;
+      g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(300, y - 18, 788, y + 18, 1088, y); g.stroke();
+      const x = 1088 * k / 8;
+      g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x - 14, 360, x + 14, 728, x, 1088); g.stroke();
+    }
+    for (let i = 0; i < 26; i++) {
+      const rx = 60 + (i * 97) % 140, ry = 40 + (i * 53) % 90;
+      const x = ((i * 173) % 1000) + 44, y = ((i * 241) % 1000) + 44;
+      const rg = g.createRadialGradient(x, y, 4, x, y, Math.max(rx, ry));
+      rg.addColorStop(0, "rgba(70,140,150,0.10)"); rg.addColorStop(1, "rgba(70,140,150,0)");
+      g.fillStyle = rg; g.beginPath(); g.ellipse(x, y, rx, ry, i * 0.7, 0, Math.PI * 2); g.fill();
+    }
+  })();
   const heat = document.createElement("canvas");
-  heat.width = heat.height = 64;
+  heat.width = heat.height = WORLD_RES;
   const pixels = heat.getContext("2d");
   const field = pixels.createImageData(64, 64);
+  const field32 = new Uint32Array(field.data.buffer);
+  const worldImg = pixels.createImageData(WORLD_RES, WORLD_RES);
+  const world32 = new Uint32Array(worldImg.data.buffer);
 
   function setMenu(visible) {
     $("start").classList.toggle("hidden", !visible);
@@ -291,7 +418,7 @@
   function renderMap() {
     const sim = UI.sim;
     if (!sim) return;
-    // 混合两个种群的颜色，避免后画的种群遮掉前一个。
+    // 混合两个种群的颜色，避免后画的种群遮掉前一个。（64×64 数据网格不变）
     for (let i = 0; i < NF.CELLS; i++) {
       const a = layer === "A" || layer === "all" ? Math.sqrt(sim.A[i]) : 0;
       const b = layer === "B" || layer === "all" ? Math.sqrt(sim.B[i]) : 0;
@@ -302,38 +429,55 @@
         39 + 173*bg + (182*a+88*b)/weight,
         47 + 99*bg + (129*a+49*b)/weight, 255], i * 4);
     }
-    pixels.putImageData(field, 0, 0);
+    // 把 64×64 数据格映射到大陆形状（海洋像素透明），再叠到海洋底图上。
+    world32.fill(0);
+    for (let k = 0; k < landIdx.length; k++) world32[landIdx[k]] = field32[landSrc[k]];
+    pixels.putImageData(worldImg, 0, 0);
     ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(oceanBg, 0, 0, 544, 544);
     ctx.drawImage(heat, 0, 0, 544, 544);
+    ctx.drawImage(mapEdge, 0, 0, 544, 544);
     if (focusEvent && sim.tick >= focusEvent.until) focusEvent = null;
+    if (focusEvent) {
+      ctx.save(); ctx.globalAlpha = 0.30;
+      for (const id of focusEvent.ids) {
+        const remaining = focusEvent.timer ? sim.regions[id][focusEvent.timer] : 0;
+        if (!focusEvent.timer || remaining > 0) ctx.drawImage(regionMask[id], 0, 0, 544, 544);
+      }
+      ctx.restore();
+    }
     for (const reg of sim.regions) {
-      const x = reg.x0*CELL, y = reg.y0*CELL, w = (reg.x1-reg.x0)*CELL, h = (reg.y1-reg.y0)*CELL;
+      const [ax, ay] = regionAnchor[reg.id];
       const remaining = focusEvent?.timer ? reg[focusEvent.timer] : 0;
       const hot = focusEvent?.ids.includes(reg.id) && (!focusEvent.timer || remaining > 0);
       const [status, color] = level(reg.stability, reg.collapsed);
-      ctx.strokeStyle = hot ? "#ffcf65" : reg.id === selected ? "#fff" : status === "正常" ? "#9bbeb990" : color;
-      ctx.lineWidth = hot ? 4 : reg.id === selected || status !== "正常" ? 2.5 : 1;
-      ctx.strokeRect(x+1.5,y+1.5,w-3,h-3);
-      ctx.fillStyle = "#091f23e6";
-      ctx.fillRect(x+5,y+5,w-10,23);
-      ctx.font = "bold 14px 'Microsoft YaHei'";
-      ctx.fillStyle = "#f6f9ee";
-      ctx.fillText(reg.name + " " + localPercent(reg.stability),x+10,y+22,75);
-      ctx.fillStyle = color;
-      ctx.fillText(status === "正常" ? (hot ? "" : events(reg)[0] || "") : status,x+87,y+22,40);
+      const lw = 112, lh = 24;
       if (hot) {
-        const badge = focusEvent.label + (focusEvent.timer ? " · " + remaining : "");
-        const width = Math.min(w-12,ctx.measureText(badge).width+16);
         ctx.fillStyle = "#ffcf65";
-        ctx.fillRect(x+6,y+31,width,22);
+        ctx.fillRect(ax - lw/2, ay - lh/2, lw, lh);
+        ctx.font = "bold 13px 'Microsoft YaHei'";
         ctx.fillStyle = "#132829";
-        ctx.fillText(badge,x+14,y+47,width-16);
+        const badge = focusEvent.label + (focusEvent.timer ? " · " + remaining : "");
+        ctx.fillText(badge, ax - lw/2 + 8, ay + 4, lw - 16);
+      } else {
+        ctx.fillStyle = "#091f23e6";
+        ctx.fillRect(ax - lw/2, ay - lh/2, lw, lh);
+        ctx.strokeStyle = selected === reg.id ? "#ffffff" : status === "正常" ? "#9bbeb955" : color;
+        ctx.lineWidth = selected === reg.id ? 2 : 1;
+        ctx.strokeRect(ax - lw/2 + 0.5, ay - lh/2 + 0.5, lw - 1, lh - 1);
+        ctx.font = "bold 14px 'Microsoft YaHei'";
+        ctx.fillStyle = "#f6f9ee";
+        ctx.fillText(reg.name + " " + localPercent(reg.stability), ax - lw/2 + 6, ay + 4, 70);
+        ctx.fillStyle = color;
+        ctx.fillText(status === "正常" ? (events(reg)[0] || "") : status, ax + 16, ay + 4, 40);
       }
-      const start = [sim.startRegion === reg.id ? "A" : "",sim.startRegionB === reg.id ? "B" : ""].filter(Boolean).join("/");
+      const start = [sim.startRegion === reg.id ? "A" : "", sim.startRegionB === reg.id ? "B" : ""].filter(Boolean).join("/");
       if (start) {
-        ctx.fillStyle = "#0a2024ed"; ctx.fillRect(x+6,y+h-29,79,23);
+        ctx.fillStyle = "#0a2024ed";
+        ctx.fillRect(ax - 40, ay + lh/2 + 4, 80, 22);
+        ctx.font = "bold 14px 'Microsoft YaHei'";
         ctx.fillStyle = colors[start === "B" ? 1 : 0];
-        ctx.fillText("⚑ " + start + " 起点",x+11,y+h-12,70);
+        ctx.fillText("⚑ " + start + " 起点", ax - 34, ay + lh/2 + 20, 70);
       }
     }
     ctx.save();
@@ -495,7 +639,13 @@
       const distance = Math.hypot(x-cx,y-cy);
       if (distance <= nearest) { hit = b; nearest = distance; }
     }
-    if (!hit) return selectRegion(NF.regionOf(Math.floor(x/CELL), Math.floor(y/CELL)));
+    if (!hit) {
+      const mx = Math.min(WORLD_RES - 1, Math.max(0, Math.floor(x / 544 * WORLD_RES)));
+      const my = Math.min(WORLD_RES - 1, Math.max(0, Math.floor(y / 544 * WORLD_RES)));
+      const reg = mapRegion[my * WORLD_RES + mx];
+      if (reg >= 0) selectRegion(reg);
+      return;
+    }
     const v = NF.clickBubble(sim,hit.x,hit.y,.1);
     if (v) UI.collected = true;
     toast(UI.mode === "vs" ? "A、B 各 +" + v + " EP" : "物种 A  +" + v + " EP");
