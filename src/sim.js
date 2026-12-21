@@ -38,6 +38,21 @@
     { port: { name: "雅加达港", lon: 106.85, lat: -6.1 }, portAlt: { name: "马尼拉港", lon: 120.98, lat: 14.6 }, city: { name: "雅加达", lon: 106.85, lat: -6.21 }, cityAlt: { name: "马尼拉", lon: 120.98, lat: 14.6 } },
     { port: { name: "悉尼港", lon: 151.21, lat: -33.86 }, portAlt: { name: "墨尔本港", lon: 144.93, lat: -37.84 }, city: { name: "悉尼", lon: 151.21, lat: -33.87 }, cityAlt: { name: "墨尔本", lon: 144.96, lat: -37.81 } }
   ];
+  // 真实地理环境说明（气候 / 地形 / 季风），用于环境图层、地区详情与事件播报
+  NF.REGION_GEO = [
+    { climate: "温带·寒带", terrain: "落基山脉、大平原、五大湖", monsoon: "无" },
+    { climate: "温带海洋性·地中海", terrain: "阿尔卑斯山脉、北欧平原", monsoon: "无" },
+    { climate: "亚寒带·寒带", terrain: "西伯利亚平原、乌拉尔山、中西伯利亚高原", monsoon: "无（冬季寒潮）" },
+    { climate: "温带/亚热带季风", terrain: "青藏高原、华北平原、长江中下游", monsoon: "强（东亚季风）" },
+    { climate: "热带沙漠·地中海", terrain: "阿拉伯高原、伊朗高原、两河流域", monsoon: "无（干旱）" },
+    { climate: "热带雨林·草原·沙漠", terrain: "撒哈拉沙漠、刚果盆地、东非高原", monsoon: "中（西非季风）" },
+    { climate: "热带季风", terrain: "德干高原、印度河-恒河平原、喜马拉雅山", monsoon: "强（南亚季风）" },
+    { climate: "热带雨林·热带季风", terrain: "中南半岛山地、湄公河平原", monsoon: "强（西南季风）" },
+    { climate: "热带雨林·热带草原", terrain: "亚马逊平原、安第斯山脉、巴西高原", monsoon: "中（南美季风）" },
+    { climate: "热带草原·沙漠", terrain: "卡拉哈里沙漠、南非高原、开普山脉", monsoon: "弱" },
+    { climate: "热带雨林", terrain: "火山岛弧、马六甲海峡", monsoon: "强（季风通道）" },
+    { climate: "热带沙漠·温带", terrain: "大分水岭、内陆沙漠、大堡礁", monsoon: "中（澳洲季风）" }
+  ];
   NF.CLIMATES = [
     "cold", "cold", "temperate", "humid",
     "arid", "temperate", "humid", "temperate",
@@ -171,6 +186,7 @@
         name: NF.REGION_NAMES[id],
         regionName: NF.REGION_NAMES[id],
         climate: NF.CLIMATES[id],
+        geo: NF.REGION_GEO[id],
         portName: place.port.name,
         city: place.city.name,
         x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1,
@@ -179,6 +195,7 @@
         closed: 0,
         port: 0,
         storm: 0,
+        monsoon: 0,
         drought: 0,
         protect: 0,
         alert: 0,
@@ -303,6 +320,7 @@
       }
       if (reg.port > 0) reg.port--;
       if (reg.storm > 0) reg.storm--;
+      if (reg.monsoon > 0) reg.monsoon--;
       if (reg.drought > 0) reg.drought--;
       if (reg.protect > 0) reg.protect--;
       if (reg.cull > 0) reg.cull--;
@@ -312,7 +330,7 @@
     // 资源再生 + 消耗
     for (let i = 0; i < NF.CELLS; i++) {
       const reg = sim.regions[sim.regionId[i]];
-      const regen = 0.0022 * (reg.drought > 0 ? NF.DROUGHT_REGEN : 1);
+      const regen = 0.0022 * (reg.drought > 0 ? NF.DROUGHT_REGEN : 1) * (reg.monsoon > 0 ? 1.25 : 1);
       let r = sim.R[i];
       r += regen * r * (1 - r) + 0.00015 * (1 - r);
       r -= 0.00045 * (sim.A[i] * sim.statsA.cons + sim.B[i] * sim.statsB.cons);
@@ -555,7 +573,16 @@
   NF.applyStorm = function (sim, regionIds, duration) {
     for (const id of regionIds) sim.regions[id].storm = Math.max(sim.regions[id].storm || 0, duration);
     const cities = regionIds.map(i => sim.regions[i].city).join("、");
-    NF.pushNews(sim, "【风暴】" + cities + " 等地遭遇风暴 " + duration + " 天 → 当地 A/B 定殖增长率 ×0.75。", regionIds, "storm");
+    const monsoonZone = regionIds.some(i => sim.regions[i].geo.monsoon.startsWith("强"));
+    NF.pushNews(sim, "【风暴】" + cities + " 等地遭遇风暴 " + duration + " 天 → 当地 A/B 定殖增长率 ×0.75" +
+      (monsoonZone ? "；该区位于强季风带，风暴与洪涝风险偏高。" : "。"), regionIds, "storm");
+  };
+
+  NF.applyMonsoon = function (sim, regionIds, duration) {
+    for (const id of regionIds) sim.regions[id].monsoon = Math.max(sim.regions[id].monsoon || 0, duration);
+    const names = regionIds.map(i => sim.regions[i].name).join("、");
+    const belt = regionIds.map(i => sim.regions[i].geo.monsoon).join("；");
+    NF.pushNews(sim, "【季风】" + names + " 季风爆发 " + duration + " 天 → 当地资源再生 ×1.25，湿润期促进 A/B 生长（" + belt + "）。", regionIds, "monsoon");
   };
 
   NF.applyIntroduceB = function (sim, regionIds, amount) {

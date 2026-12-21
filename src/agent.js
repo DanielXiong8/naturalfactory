@@ -63,7 +63,7 @@
     return ids.map(i => NF.REGION_NAMES[i]).join("、");
   }
 
-  NF.agentPrompt = "试试：上海港开放 60 天 / 关闭鹿特丹港 30 天 / 纽约风暴 20 天 / 北方干旱 50 天 / 把资源向中央聚集";
+  NF.agentPrompt = "试试：上海港开放 60 天 / 关闭鹿特丹港 30 天 / 纽约风暴 20 天 / 南亚季风爆发 30 天 / 北方干旱 50 天";
 
   NF.parseCommand = function (raw) {
     const text = String(raw || "").trim();
@@ -102,6 +102,11 @@
     if (/风暴|台风|飓风/.test(text)) {
       if (!ids.length) return { ok: false, clarify: "风暴影响的区域不明确：可写城市名（如纽约）或地区名。", raw: text };
       return { ok: true, raw: text, event: { type: "storm", regionIds: ids, regionLabel: regionLabel(ids), duration: dur } };
+    }
+
+    if (/季风/.test(text)) {
+      if (!ids.length) return { ok: false, clarify: "季风影响的区域不明确：可写地区名（如南亚、东南亚）或城市名。", raw: text };
+      return { ok: true, raw: text, event: { type: "monsoon", regionIds: ids, regionLabel: regionLabel(ids), duration: dur } };
     }
 
     if (/关闭|封路|隔离|走廊|封锁/.test(text)) {
@@ -144,7 +149,7 @@
       return { ok: true, raw: text, event: { type: "cooperation", regionIds: ids, regionLabel: regionLabel(ids), benefit: 0.2, cost: 0.1, duration: dur } };
     }
 
-    return { ok: false, clarify: "我没听懂。可以换成：开放港口 / 关闭港口 / 风暴 / 干旱 / 关闭走廊 / 投放 B / 保护区 / 清除 A / 资源向中央 / 升温 / 合作 / 投毒。", raw: text };
+    return { ok: false, clarify: "我没听懂。可以换成：开放港口 / 关闭港口 / 风暴 / 季风 / 干旱 / 关闭走廊 / 投放 B / 保护区 / 清除 A / 资源向中央 / 升温 / 合作 / 投毒。", raw: text };
   };
 
   NF.applyAgentEvent = function (sim, ev) {
@@ -154,6 +159,7 @@
       case "port": NF.applyPort(sim, ev.regionIds, ev.duration); break;
       case "close_port": NF.applyClosePort(sim, ev.regionIds, ev.duration); break;
       case "storm": NF.applyStorm(sim, ev.regionIds, ev.duration); break;
+      case "monsoon": NF.applyMonsoon(sim, ev.regionIds, ev.duration); break;
       case "close_corridor": NF.applyClose(sim, ev.regionIds, ev.duration); break;
       case "introduce_B": NF.applyIntroduceB(sim, ev.regionIds, ev.amount); break;
       case "protect": NF.applyProtect(sim, ev.regionIds, ev.stability); break;

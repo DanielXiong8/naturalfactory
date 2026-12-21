@@ -349,3 +349,10 @@ dialog.evolve .treeHint{margin:.15rem 0 .6rem;padding:.42rem .72rem;min-height:2
   #log{position:static;width:auto;height:auto;max-height:none}
   #log #news{max-height:10rem}
 }
+#geoInfo{position:absolute;left:21.2rem;right:15.3rem;bottom:.55rem;z-index:2;background:#0b262be6;border:1px solid #33545a;border-radius:.55rem;padding:.4rem .65rem;font-size:.78rem;line-height:1.42;color:var(--blue);box-shadow:0 .2rem .7rem #02101299;backdrop-filter:blur(2px);pointer-events:none}
+#geoInfo:empty{display:none}
+#panel h2{white-space:nowrap;flex:none}
+#panel #regionDetail{max-width:7.6rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;flex:1;min-width:0}
+@media (max-width:730px) and (orientation:portrait){
+  #geoInfo{position:static;left:auto;right:auto;bottom:auto;pointer-events:auto}
+}

@@ -224,6 +224,31 @@
   const layers = $("layers");
   let layer = "all", selected = null, focusEvent = null;
   const colors = ["#79edc3", "#ff997e", "#d4d89a"];
+  // 环境图层：各地区气候/地形底色（温带/寒带/季风/沙漠/雨林/草原）
+  const GEO_COLORS = [
+    [110, 148, 106], [122, 160, 112], [142, 174, 172], [102, 172, 116], [204, 168, 106], [190, 172, 108],
+    [90, 174, 118], [64, 150, 108], [64, 150, 108], [182, 168, 108], [64, 150, 108], [204, 168, 106]
+  ];
+  const GEO_FEATURES = [
+    { lon: -115, lat: 44, icon: "▲", name: "落基山脉", color: "#f1ead6" },
+    { lon: -70, lat: -18, icon: "▲", name: "安第斯山脉", color: "#f1ead6" },
+    { lon: 9.5, lat: 46.5, icon: "▲", name: "阿尔卑斯山", color: "#f1ead6" },
+    { lon: 85, lat: 29, icon: "▲", name: "喜马拉雅山", color: "#f1ead6" },
+    { lon: 60, lat: 60, icon: "▲", name: "乌拉尔山", color: "#f1ead6" },
+    { lon: 10, lat: 23, icon: "▽", name: "撒哈拉沙漠", color: "#ffe1a0" },
+    { lon: 46, lat: 22, icon: "▽", name: "阿拉伯沙漠", color: "#ffe1a0" },
+    { lon: 105, lat: 42, icon: "▽", name: "戈壁沙漠", color: "#ffe1a0" },
+    { lon: 22, lat: -23, icon: "▽", name: "卡拉哈里沙漠", color: "#ffe1a0" },
+    { lon: 132, lat: -25, icon: "▽", name: "澳大利亚内陆沙漠", color: "#ffe1a0" },
+    { lon: -60, lat: -3, icon: "≈", name: "亚马逊平原", color: "#c6f5d6" },
+    { lon: 82, lat: 26, icon: "≈", name: "恒河平原", color: "#c6f5d6" },
+    { lon: 116, lat: 36, icon: "≈", name: "华北平原", color: "#c6f5d6" },
+    { lon: 120, lat: 26, icon: "➤", name: "东亚季风", color: "#8fd3ff" },
+    { lon: 76, lat: 12, icon: "➤", name: "南亚季风", color: "#8fd3ff" },
+    { lon: 104, lat: 6, icon: "➤", name: "东南亚季风", color: "#8fd3ff" },
+    { lon: 0, lat: 6, icon: "➤", name: "西非季风", color: "#8fd3ff" },
+    { lon: 135, lat: -14, icon: "➤", name: "澳洲季风", color: "#8fd3ff" }
+  ];
   // ---------- 真实世界地图（Natural Earth 110m 预生成掩码；视觉层，64×64 模拟网格与动力学不变） ----------
   const WORLD_W = NF.WORLD.W, WORLD_H = NF.WORLD.H, WORLD_Y = NF.WORLD.Y;
   const OCEAN = 65535;
@@ -370,7 +395,7 @@
     if ([30,55,80].includes(rounded) && value > rounded/100) return ">" + rounded + "%";
     return rounded + "%";
   }
-  const timers = { cull:"清除", closed:"限流", port:"港口", storm:"风暴", drought:"干旱", coop:"共享", protect:"保护" };
+  const timers = { cull:"清除", closed:"限流", port:"港口", storm:"风暴", monsoon:"季风", drought:"干旱", coop:"共享", protect:"保护" };
   function events(reg) {
     return Object.keys(timers).filter(key => reg[key] > 0).map(key => timers[key] + reg[key]);
   }
@@ -380,6 +405,12 @@
     if (!sim) return;
     // 混合两个种群的颜色，避免后画的种群遮掉前一个。（64×64 数据网格不变）
     for (let i = 0; i < NF.CELLS; i++) {
+      if (layer === "geo") {
+        const c = GEO_COLORS[sim.regionId[i]];
+        const k = 0.88 + 0.24 * sim.R[i];
+        field.data.set([Math.min(255, c[0]*k), Math.min(255, c[1]*k), Math.min(255, c[2]*k), 255], i * 4);
+        continue;
+      }
       const a = layer === "A" || layer === "all" ? Math.sqrt(sim.A[i]) : 0;
       const b = layer === "B" || layer === "all" ? Math.sqrt(sim.B[i]) : 0;
       const r = layer === "R" ? sim.R[i] : layer === "all" ? sim.R[i] * .52 : 0;
@@ -403,6 +434,25 @@
       for (const id of focusEvent.ids) {
         const remaining = focusEvent.timer ? sim.regions[id][focusEvent.timer] : 0;
         if (!focusEvent.timer || remaining > 0) ctx.drawImage(regionMask[id], 0, WORLD_Y, WORLD_W, WORLD_H);
+      }
+      ctx.restore();
+    }
+    if (layer === "geo") {
+      ctx.save();
+      ctx.textAlign = "left";
+      const placedGeo = [];
+      for (const f of GEO_FEATURES) {
+        const [fx, fy] = NF.project(f.lon, f.lat);
+        if (fx < 2 || fx > MAP_W - 2 || fy < WORLD_Y + 10 || fy > WORLD_Y + WORLD_H - 2) continue;
+        const text = f.icon + " " + f.name;
+        const w = (text.length + 1) * 10.5;
+        const tx = Math.min(MAP_W - w - 4, Math.max(4, fx + 5));
+        if (placedGeo.some(q => tx < q[2] && tx + w > q[0] && fy - 10 < q[3] && fy + 3 > q[1])) continue;
+        placedGeo.push([tx, fy - 10, tx + w, fy + 3]);
+        ctx.font = "bold 10px 'Microsoft YaHei'";
+        ctx.lineWidth = 2.4; ctx.strokeStyle = "#031419e0"; ctx.fillStyle = f.color;
+        ctx.strokeText(text, tx, fy);
+        ctx.fillText(text, tx, fy);
       }
       ctx.restore();
     }
@@ -601,7 +651,9 @@
       $("h"+key).textContent = $("lab"+key).textContent = fmt(v);
       $("bar"+key).style.width = Math.min(100,v/3*100)+"%";
     }
-    $("legend").innerHTML = layer === "all"
+    $("legend").innerHTML = layer === "geo"
+      ? `<span>环境图层</span><span class="blue">➤ 季风</span><span>▲ 山地</span><span class="gold">▽ 沙漠</span><span>≈ 平原</span>`
+      : layer === "all"
       ? `<span class="mint">● A ${fmt(st.totalA,0)}</span><span class="coral">● B ${fmt(st.totalB,0)}</span><span>平均资源 ${fmt(st.avgR)}</span>`
       : `<span>${layer === "R" ? "资源量" : "物种 "+layer+" 密度"}</span>低<i style="flex:1;height:.6rem;background:linear-gradient(90deg,#0d272f,${colors["ABR".indexOf(layer)]})"></i>高`;
     $("score").textContent = "得分 A " + NF.score(sim,"A",st) + " / B " + NF.score(sim,"B",st);
@@ -627,6 +679,8 @@
       }
     }
     $("regionEvent").textContent = selected === null ? "" : events(sim.regions[selected]).join(" · ");
+    const geo = selected === null ? null : sim.regions[selected].geo;
+    $("geoInfo").textContent = geo ? `气候 ${geo.climate} · 地形 ${geo.terrain} · 季风 ${geo.monsoon}` : "";
     if (UI.lastNews !== UI.log[0]) {
       UI.lastNews = UI.log[0];
       renderRecentNews(UI.log.slice(0,4));
@@ -767,12 +821,12 @@
 
   // ---------- agent ----------
   const eventNames = {
-    drought:"干旱",port:"开放港口",close_port:"关闭港口",storm:"风暴",close_corridor:"关闭走廊",introduce_B:"投放 B",protect:"保护区",
+    drought:"干旱",port:"开放港口",close_port:"关闭港口",storm:"风暴",monsoon:"季风",close_corridor:"关闭走廊",introduce_B:"投放 B",protect:"保护区",
     cull:"清除 A",resource_shift:"资源重分布",poison:"投毒",cooperation:"合作",climate:"气候变化"
   };
   // 一个指令可能产生两条新闻。同一 tick 内也可能连续确认多次，按新闻对象关联。
   const agentNews = new WeakMap();
-  const agentTimers = { drought:"drought", port:"port", close_port:"closed", storm:"storm", close_corridor:"closed", cooperation:"coop", protect:"protect" };
+  const agentTimers = { drought:"drought", port:"port", close_port:"closed", storm:"storm", monsoon:"monsoon", close_corridor:"closed", cooperation:"coop", protect:"protect" };
 
   function describeAgent(ev) {
     const ids = ev.type === "resource_shift" ? UI.sim.regions.map(r => r.id) : ev.regionIds;
@@ -784,6 +838,7 @@
       port: () => "相邻地区间的跨区扩散 ×" + NF.PORT_SPREAD + "，A/B 传播加快",
       close_port: () => "港口停运：与相邻地区的跨区扩散中断",
       storm: () => "当地 A/B 定殖增长率 ×0.75",
+      monsoon: () => "当地资源再生 ×1.25，湿润期促进 A/B 生长",
       close_corridor: () => "暂停跨区扩散，区内仍可扩散",
       introduce_B: () => "随机选格，物种 B 的密度增加 " + fmt(ev.amount) + "，上限为 1",
       protect: () => "稳定度增加 " + points(ev.stability) + " 个百分点，启动保护",
@@ -809,6 +864,7 @@
       port:"港口期间相邻地区边界上的扩散权重 ×1.6（不改变区内扩散）。",
       close_port:"关闭港口与关闭走廊共用 closed 计时（限流期内跳过跨区扩散）。",
       storm:"风暴期间当地 A/B 的生长项乘子为 0.75。",
+      monsoon:"季风期间当地资源再生乘子为 1.25（仅影响资源，不改扩散/竞争）。",
       protect:"当前引擎固定保护 60 天。",
       climate:"气候持续至下次改变，当前引擎未单独使用 adaptCost 或 duration。",
       poison:"每个目标只结算一次，当前引擎未使用 duration。",
