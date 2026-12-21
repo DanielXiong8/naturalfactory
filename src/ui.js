@@ -395,7 +395,7 @@
     if ([30,55,80].includes(rounded) && value > rounded/100) return ">" + rounded + "%";
     return rounded + "%";
   }
-  const timers = { cull:"清除", closed:"限流", port:"港口", storm:"风暴", monsoon:"季风", drought:"干旱", coop:"共享", protect:"保护" };
+  const timers = { cull:"清除", closed:"限流", port:"港口", airport:"机场", lockdown:"封城", storm:"风暴", monsoon:"季风", drought:"干旱", coop:"共享", protect:"保护" };
   function events(reg) {
     return Object.keys(timers).filter(key => reg[key] > 0).map(key => timers[key] + reg[key]);
   }
@@ -441,7 +441,12 @@
       ctx.save();
       ctx.textAlign = "left";
       const placedGeo = [];
-      for (const f of GEO_FEATURES) {
+      const geoMarks = GEO_FEATURES.slice();
+      for (let id = 0; id < NF.REGIONS; id++) {
+        const ap = NF.REGION_AIRPORTS[id];
+        geoMarks.push({ lon: ap.lon, lat: ap.lat, icon: "✈", name: ap.name.replace(/机场$/, ""), color: "#ffd98a" });
+      }
+      for (const f of geoMarks) {
         const [fx, fy] = NF.project(f.lon, f.lat);
         if (fx < 2 || fx > MAP_W - 2 || fy < WORLD_Y + 10 || fy > WORLD_Y + WORLD_H - 2) continue;
         const text = f.icon + " " + f.name;
@@ -526,7 +531,8 @@
         ctx.fillStyle = color;
         ctx.fillText(status === "正常" ? (events(reg)[0] || "") : status, ax + lw/2 - 42, ay + 4, 38);
       }
-      const start = [sim.startRegion === reg.id ? "A" : "", sim.startRegionB === reg.id ? "B" : ""].filter(Boolean).join("/");
+      const showBStart = sim.mode !== "vs" || sim.bStartRevealed;
+      const start = [sim.startRegion === reg.id ? "A" : "", showBStart && sim.startRegionB === reg.id ? "B" : ""].filter(Boolean).join("/");
       if (start) {
         ctx.fillStyle = "#0a2024ed";
         ctx.fillRect(ax - 40, ay + lh/2 + 4, 80, 22);
@@ -680,7 +686,10 @@
     }
     $("regionEvent").textContent = selected === null ? "" : events(sim.regions[selected]).join(" · ");
     const geo = selected === null ? null : sim.regions[selected].geo;
-    $("geoInfo").textContent = geo ? `气候 ${geo.climate} · 地形 ${geo.terrain} · 季风 ${geo.monsoon}` : "";
+    if (geo) {
+      const reg = sim.regions[selected], tr = reg.traits;
+      $("geoInfo").textContent = `气候 ${geo.climate} · 地形 ${geo.terrain} · 季风 ${geo.monsoon} · ${tr.wealth}/${tr.density} · 港口 ${reg.portName} · 机场 ${reg.airportName}`;
+    } else $("geoInfo").textContent = "";
     if (UI.lastNews !== UI.log[0]) {
       UI.lastNews = UI.log[0];
       renderRecentNews(UI.log.slice(0,4));
@@ -821,12 +830,12 @@
 
   // ---------- agent ----------
   const eventNames = {
-    drought:"干旱",port:"开放港口",close_port:"关闭港口",storm:"风暴",monsoon:"季风",close_corridor:"关闭走廊",introduce_B:"投放 B",protect:"保护区",
+    drought:"干旱",port:"开放港口",close_port:"关闭港口",airport:"开放机场",close_airport:"关闭机场",lockdown:"封城",storm:"风暴",monsoon:"季风",close_corridor:"关闭走廊",introduce_B:"投放 B",protect:"保护区",
     cull:"清除 A",resource_shift:"资源重分布",poison:"投毒",cooperation:"合作",climate:"气候变化"
   };
   // 一个指令可能产生两条新闻。同一 tick 内也可能连续确认多次，按新闻对象关联。
   const agentNews = new WeakMap();
-  const agentTimers = { drought:"drought", port:"port", close_port:"closed", storm:"storm", monsoon:"monsoon", close_corridor:"closed", cooperation:"coop", protect:"protect" };
+  const agentTimers = { drought:"drought", port:"port", close_port:"closed", airport:"airport", lockdown:"lockdown", storm:"storm", monsoon:"monsoon", close_corridor:"closed", cooperation:"coop", protect:"protect" };
 
   function describeAgent(ev) {
     const ids = ev.type === "resource_shift" ? UI.sim.regions.map(r => r.id) : ev.regionIds;
@@ -839,6 +848,9 @@
       close_port: () => "港口停运：与相邻地区的跨区扩散中断",
       storm: () => "当地 A/B 定殖增长率 ×0.75",
       monsoon: () => "当地资源再生 ×1.25，湿润期促进 A/B 生长",
+      airport: () => "与全球其他地区通航：A/B 每日跨洲扩散（富裕地区 0.22% / 其他 0.16%）",
+      close_airport: () => "关闭机场，停止该地区空运航线",
+      lockdown: () => "当地 A/B 增长率 ×0.70（城市）/ ×0.80（乡村），跨区扩散中断",
       close_corridor: () => "暂停跨区扩散，区内仍可扩散",
       introduce_B: () => "随机选格，物种 B 的密度增加 " + fmt(ev.amount) + "，上限为 1",
       protect: () => "稳定度增加 " + points(ev.stability) + " 个百分点，启动保护",
@@ -865,6 +877,9 @@
       close_port:"关闭港口与关闭走廊共用 closed 计时（限流期内跳过跨区扩散）。",
       storm:"风暴期间当地 A/B 的生长项乘子为 0.75。",
       monsoon:"季风期间当地资源再生乘子为 1.25（仅影响资源，不改扩散/竞争）。",
+      airport:"机场开放期间每 tick 与所有其他地区做少量混合（富裕地区系数 0.0022，其余 0.0016）。",
+      close_airport:"把该地区 airport 计时清零，空运航线立即停止。",
+      lockdown:"封城期间当地增长率 ×0.70（城市）或 ×0.80（乡村），跨区扩散中断。",
       protect:"当前引擎固定保护 60 天。",
       climate:"气候持续至下次改变，当前引擎未单独使用 adaptCost 或 duration。",
       poison:"每个目标只结算一次，当前引擎未使用 duration。",

@@ -53,6 +53,36 @@
     { climate: "热带雨林", terrain: "火山岛弧、马六甲海峡", monsoon: "强（季风通道）" },
     { climate: "热带沙漠·温带", terrain: "大分水岭、内陆沙漠、大堡礁", monsoon: "中（澳洲季风）" }
   ];
+  // 地区属性（对齐 Plague Inc Country.Trait：富裕/贫困、城市/乡村、机场/港口、科研院校）
+  NF.REGION_TRAITS = [
+    { wealth: "富裕", density: "城市", airport: true, seaport: true, research: true },
+    { wealth: "富裕", density: "城市", airport: true, seaport: true, research: true },
+    { wealth: "中等", density: "乡村", airport: true, seaport: true, research: true },
+    { wealth: "富裕", density: "城市", airport: true, seaport: true, research: true },
+    { wealth: "富裕", density: "城市", airport: true, seaport: true, research: false },
+    { wealth: "贫困", density: "乡村", airport: true, seaport: true, research: false },
+    { wealth: "贫困", density: "乡村", airport: true, seaport: true, research: true },
+    { wealth: "中等", density: "城市", airport: true, seaport: true, research: false },
+    { wealth: "中等", density: "城市", airport: true, seaport: true, research: false },
+    { wealth: "中等", density: "城市", airport: true, seaport: true, research: false },
+    { wealth: "中等", density: "乡村", airport: true, seaport: true, research: false },
+    { wealth: "富裕", density: "城市", airport: true, seaport: true, research: true }
+  ];
+  // 主要国际机场（名称 + 经纬度；空运航线事件的起点）
+  NF.REGION_AIRPORTS = [
+    { name: "纽约肯尼迪国际机场", lon: -73.78, lat: 40.64 },
+    { name: "伦敦希思罗机场", lon: -0.46, lat: 51.47 },
+    { name: "莫斯科谢列梅捷沃机场", lon: 37.41, lat: 55.97 },
+    { name: "上海浦东国际机场", lon: 121.81, lat: 31.14 },
+    { name: "迪拜国际机场", lon: 55.36, lat: 25.25 },
+    { name: "开罗国际机场", lon: 31.41, lat: 30.12 },
+    { name: "孟买贾特拉帕蒂·希瓦吉机场", lon: 72.87, lat: 19.09 },
+    { name: "新加坡樟宜机场", lon: 103.99, lat: 1.36 },
+    { name: "圣保罗瓜鲁柳斯机场", lon: -46.47, lat: -23.43 },
+    { name: "约翰内斯堡坦博机场", lon: 28.25, lat: -26.14 },
+    { name: "雅加达苏加诺-哈达机场", lon: 106.66, lat: -6.13 },
+    { name: "悉尼金斯福德·史密斯机场", lon: 151.18, lat: -33.95 }
+  ];
   NF.CLIMATES = [
     "cold", "cold", "temperate", "humid",
     "arid", "temperate", "humid", "temperate",
@@ -129,6 +159,7 @@
       capB: null,
       winner: null,
       endReason: null,
+      bStartRevealed: (opts.mode || "single") !== "vs",
       over: false,
       speed: 1,
       paused: false,
@@ -187,6 +218,8 @@
         regionName: NF.REGION_NAMES[id],
         climate: NF.CLIMATES[id],
         geo: NF.REGION_GEO[id],
+        traits: NF.REGION_TRAITS[id],
+        airportName: NF.REGION_AIRPORTS[id].name,
         portName: place.port.name,
         city: place.city.name,
         x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1,
@@ -194,6 +227,8 @@
         collapsed: false,
         closed: 0,
         port: 0,
+        airport: 0,
+        lockdown: 0,
         storm: 0,
         monsoon: 0,
         drought: 0,
@@ -319,6 +354,8 @@
         if (reg.closed === 0) NF.pushNews(sim, "【港口】" + reg.name + " 的 " + reg.portName + " 解除限流重新开放 → 与邻区的跨区扩散恢复。", [reg.id], "port");
       }
       if (reg.port > 0) reg.port--;
+      if (reg.airport > 0) reg.airport--;
+      if (reg.lockdown > 0) reg.lockdown--;
       if (reg.storm > 0) reg.storm--;
       if (reg.monsoon > 0) reg.monsoon--;
       if (reg.drought > 0) reg.drought--;
@@ -355,8 +392,11 @@
           let w = 1;
           if (nrid !== rid) {
             const ra = sim.regions[rid], rb = sim.regions[nrid];
-            if (ra.closed > 0 || rb.closed > 0) continue;
-            if (ra.port > 0 || rb.port > 0) w = NF.PORT_SPREAD || 1.6;
+            if (ra.closed > 0 || rb.closed > 0 || ra.lockdown > 0 || rb.lockdown > 0) continue;
+            if (ra.port > 0 || rb.port > 0) {
+              const portReg = ra.port > 0 ? ra : rb;
+              w = portReg.traits.wealth === "富裕" ? 1.8 : (NF.PORT_SPREAD || 1.6);
+            }
           }
           sr += sim.R[j] * w; sa += sim.A[j] * w; sb += sim.B[j] * w; sw += w;
         }
@@ -382,6 +422,7 @@
       if (reg.coop > 0) { ca += 0.10; cb += 0.10; }
       if (reg.protect > 0) ca *= 0.85;
       if (reg.storm > 0) { ca *= 0.75; cb *= 0.75; }
+      if (reg.lockdown > 0) { const lf = reg.traits.density === "城市" ? 0.70 : 0.80; ca *= lf; cb *= lf; }
       const alpha = 0.85 * sim.statsB.comp; // B 对 A 的压制
       const beta = 0.85 * sim.statsA.comp + (sim.statsA.suppressB || 0); // A 对 B 的压制
       const mortA = 0.0042 * (1 + (sim.statsA.mortality || 0));
@@ -390,6 +431,42 @@
       const dB = b * (0.052 * sim.statsB.colon * cb * rf * (1 - (b + beta * a)) - mortB);
       sim.A[i] = NF.clamp(a + dA - 0.00035 * sim.statsA.cons * a * b, 0, 1);
       sim.B[i] = NF.clamp(b + dB - 0.00035 * sim.statsB.cons * a * b, 0, 1);
+    }
+
+    // 空运航线（机场开放期间）：与所有其他地区双向少量混合，确定性、不消耗随机数；无机场时完全跳过
+    for (const ap of sim.regions) {
+      if (!ap.airport) continue;
+      const src = NF.regionSums(sim, ap.id);
+      const all = NF.total(sim);
+      const ga = all.a / NF.CELLS, gb = all.b / NF.CELLS;
+      const outF = ap.traits.wealth === "富裕" ? 0.0022 : 0.0016;
+      for (const reg of sim.regions) {
+        if (reg.id === ap.id) continue;
+        const k = outF * (reg.traits.density === "城市" ? 1 : 0.8);
+        for (const i of NF.regionCells(reg.id)) {
+          sim.A[i] = NF.clamp(sim.A[i] + (src.a - sim.A[i]) * k, 0, 1);
+          sim.B[i] = NF.clamp(sim.B[i] + (src.b - sim.B[i]) * k, 0, 1);
+        }
+      }
+      for (const i of NF.regionCells(ap.id)) {
+        sim.A[i] = NF.clamp(sim.A[i] + (ga - sim.A[i]) * outF, 0, 1);
+        sim.B[i] = NF.clamp(sim.B[i] + (gb - sim.B[i]) * outF, 0, 1);
+      }
+    }
+
+    // VS 对手起点隐藏：B 发生进化或扩散到其他地区后才暴露（对齐 Plague Inc 多人“起点被找到”）
+    if (sim.mode === "vs" && !sim.bStartRevealed) {
+      let revealed = sim.evolvedB.size > 0;
+      if (!revealed) {
+        for (const reg of sim.regions) {
+          if (reg.id === sim.startRegionB) continue;
+          if (NF.regionSums(sim, reg.id).b > 0.01) { revealed = true; break; }
+        }
+      }
+      if (revealed) {
+        sim.bStartRevealed = true;
+        NF.pushNews(sim, "【情报】对手起点已暴露：B 的起点在 " + sim.regions[sim.startRegionB].name + "。", [sim.startRegionB]);
+      }
     }
 
     // 地区稳定度
@@ -576,6 +653,20 @@
     const monsoonZone = regionIds.some(i => sim.regions[i].geo.monsoon.startsWith("强"));
     NF.pushNews(sim, "【风暴】" + cities + " 等地遭遇风暴 " + duration + " 天 → 当地 A/B 定殖增长率 ×0.75" +
       (monsoonZone ? "；该区位于强季风带，风暴与洪涝风险偏高。" : "。"), regionIds, "storm");
+  };
+
+  NF.applyAirport = function (sim, regionIds, duration) {
+    for (const id of regionIds) sim.regions[id].airport = Math.max(sim.regions[id].airport || 0, duration);
+    const names = regionIds.map(i => sim.regions[i].airportName).join("、");
+    const rich = regionIds.some(i => sim.regions[i].traits.wealth === "富裕");
+    NF.pushNews(sim, "【机场】" + names + " 开放 " + duration + " 天 → 与全球其他地区通航：A/B 每天按 " + (rich ? "0.22%" : "0.16%") + " 比例跨洲扩散。", regionIds, "port");
+  };
+
+  NF.applyLockdown = function (sim, regionIds, duration) {
+    for (const id of regionIds) sim.regions[id].lockdown = Math.max(sim.regions[id].lockdown || 0, duration);
+    const names = regionIds.map(i => sim.regions[i].name).join("、");
+    const urban = regionIds.some(i => sim.regions[i].traits.density === "城市");
+    NF.pushNews(sim, "【封城】" + names + " 宵禁封城 " + duration + " 天 → 当地 A/B 增长率 ×" + (urban ? "0.70" : "0.80") + "，跨区扩散中断。", regionIds, "limit");
   };
 
   NF.applyMonsoon = function (sim, regionIds, duration) {

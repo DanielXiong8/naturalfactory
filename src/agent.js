@@ -63,7 +63,7 @@
     return ids.map(i => NF.REGION_NAMES[i]).join("、");
   }
 
-  NF.agentPrompt = "试试：上海港开放 60 天 / 关闭鹿特丹港 30 天 / 纽约风暴 20 天 / 南亚季风爆发 30 天 / 北方干旱 50 天";
+  NF.agentPrompt = "试试：开放纽约机场 60 天 / 上海港开放 60 天 / 纽约封城 20 天 / 南亚季风爆发 30 天 / 北方干旱 50 天";
 
   NF.parseCommand = function (raw) {
     const text = String(raw || "").trim();
@@ -109,6 +109,21 @@
       return { ok: true, raw: text, event: { type: "monsoon", regionIds: ids, regionLabel: regionLabel(ids), duration: dur } };
     }
 
+    if (/(开放|开启|开通|恢复).*(机场)|(机场).*(开放|开启|开通|恢复)/.test(text)) {
+      if (!ids.length) return { ok: false, clarify: "开放机场的区域不明确：可写机场名或城市名（如纽约、上海）。", raw: text };
+      return { ok: true, raw: text, event: { type: "airport", regionIds: ids, regionLabel: regionLabel(ids), duration: dur } };
+    }
+
+    if (/(关闭|停运|停航|暂停).*(机场)|(机场).*(关闭|停运|停航|暂停)/.test(text)) {
+      if (!ids.length) return { ok: false, clarify: "关闭机场的区域不明确：可写机场名或城市名。", raw: text };
+      return { ok: true, raw: text, event: { type: "close_airport", regionIds: ids, regionLabel: regionLabel(ids), duration: 0 } };
+    }
+
+    if (/宵禁|封城|居家令|封锁城镇|封锁城市/.test(text)) {
+      if (!ids.length) return { ok: false, clarify: "封城/宵禁的区域不明确：可写城市名或地区名。", raw: text };
+      return { ok: true, raw: text, event: { type: "lockdown", regionIds: ids, regionLabel: regionLabel(ids), duration: dur } };
+    }
+
     if (/关闭|封路|隔离|走廊|封锁/.test(text)) {
       if (!ids.length) return { ok: false, clarify: "关闭走廊的区域不明确：北/南/东/西/中，还是全图？", raw: text };
       return { ok: true, raw: text, event: { type: "close_corridor", regionIds: ids, regionLabel: regionLabel(ids), permeability: 0.1, duration: dur } };
@@ -149,7 +164,7 @@
       return { ok: true, raw: text, event: { type: "cooperation", regionIds: ids, regionLabel: regionLabel(ids), benefit: 0.2, cost: 0.1, duration: dur } };
     }
 
-    return { ok: false, clarify: "我没听懂。可以换成：开放港口 / 关闭港口 / 风暴 / 季风 / 干旱 / 关闭走廊 / 投放 B / 保护区 / 清除 A / 资源向中央 / 升温 / 合作 / 投毒。", raw: text };
+    return { ok: false, clarify: "我没听懂。可以换成：开放港口 / 关闭港口 / 开放机场 / 封城 / 风暴 / 季风 / 干旱 / 关闭走廊 / 投放 B / 保护区 / 清除 A / 资源向中央 / 升温 / 合作 / 投毒。", raw: text };
   };
 
   NF.applyAgentEvent = function (sim, ev) {
@@ -160,6 +175,12 @@
       case "close_port": NF.applyClosePort(sim, ev.regionIds, ev.duration); break;
       case "storm": NF.applyStorm(sim, ev.regionIds, ev.duration); break;
       case "monsoon": NF.applyMonsoon(sim, ev.regionIds, ev.duration); break;
+      case "airport": NF.applyAirport(sim, ev.regionIds, ev.duration); break;
+      case "close_airport":
+        for (const id of ev.regionIds) sim.regions[id].airport = 0;
+        NF.pushNews(sim, "【机场】" + ev.regionIds.map(i => sim.regions[i].airportName).join("、") + " 关闭 → 空运航线停止，跨洲扩散中断。", ev.regionIds, "limit");
+        break;
+      case "lockdown": NF.applyLockdown(sim, ev.regionIds, ev.duration); break;
       case "close_corridor": NF.applyClose(sim, ev.regionIds, ev.duration); break;
       case "introduce_B": NF.applyIntroduceB(sim, ev.regionIds, ev.amount); break;
       case "protect": NF.applyProtect(sim, ev.regionIds, ev.stability); break;
