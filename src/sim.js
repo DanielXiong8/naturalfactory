@@ -10,6 +10,8 @@
   NF.TICK_MS = 200;
   // 干旱期间资源再生乘数（2026-12-15 规则冻结：全图统一固定 ×0.45，不随语句强度变化）
   NF.DROUGHT_REGEN = 0.45;
+  // 开放港口时相邻地区间的跨区扩散权重（相对基准 1）
+  NF.PORT_SPREAD = 1.6;
   NF.REGION_COLS = 4;
   NF.REGION_ROWS = 3;
   NF.REGIONS = NF.REGION_COLS * NF.REGION_ROWS;
@@ -17,9 +19,24 @@
   NF.ROW_EDGES = [0, 21, 42, 64];
 
   NF.REGION_NAMES = [
-    "北原", "北岭", "北泽", "北林",
-    "西丘", "中央", "东谷", "东岸",
-    "南沙", "南野", "南湖", "南湾"
+    "北美洲", "欧洲", "北亚", "东亚",
+    "南美西部", "非洲", "南亚", "东南亚",
+    "南美东南部", "非洲南部", "南洋群岛", "大洋洲"
+  ];
+  // 每个地区的真实港口与城镇（用于地图标注与事件新闻）
+  NF.REGION_PLACES = [
+    { port: "纽约港", portAlt: "洛杉矶港", city: "纽约", cityAlt: "洛杉矶" },
+    { port: "鹿特丹港", portAlt: "汉堡港", city: "伦敦", cityAlt: "巴黎" },
+    { port: "海参崴港", portAlt: "圣彼得堡港", city: "莫斯科", cityAlt: "新西伯利亚" },
+    { port: "上海港", portAlt: "东京港", city: "东京", cityAlt: "北京" },
+    { port: "利马港", portAlt: "瓦尔帕莱索港", city: "利马", cityAlt: "圣地亚哥" },
+    { port: "拉各斯港", portAlt: "亚历山大港", city: "开罗", cityAlt: "拉各斯" },
+    { port: "孟买港", portAlt: "科伦坡港", city: "孟买", cityAlt: "德里" },
+    { port: "新加坡港", portAlt: "曼谷港", city: "新加坡", cityAlt: "曼谷" },
+    { port: "桑托斯港", portAlt: "布宜诺斯艾利斯港", city: "圣保罗", cityAlt: "布宜诺斯艾利斯" },
+    { port: "开普敦港", portAlt: "德班港", city: "开普敦", cityAlt: "约翰内斯堡" },
+    { port: "雅加达港", portAlt: "马尼拉港", city: "雅加达", cityAlt: "马尼拉" },
+    { port: "悉尼港", portAlt: "墨尔本港", city: "悉尼", cityAlt: "墨尔本" }
   ];
   NF.CLIMATES = [
     "cold", "cold", "temperate", "humid",
@@ -148,14 +165,20 @@
     // 地区
     for (let id = 0; id < NF.REGIONS; id++) {
       const b = NF.regionBounds(id);
+      const place = NF.REGION_PLACES[id];
       sim.regions.push({
         id,
         name: NF.REGION_NAMES[id],
+        regionName: NF.REGION_NAMES[id],
         climate: NF.CLIMATES[id],
+        portName: place.port,
+        city: place.city,
         x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1,
         stability: 0,
         collapsed: false,
         closed: 0,
+        port: 0,
+        storm: 0,
         drought: 0,
         protect: 0,
         alert: 0,
@@ -274,7 +297,12 @@
 
     // 事件计时
     for (const reg of sim.regions) {
-      if (reg.closed > 0) reg.closed--;
+      if (reg.closed > 0) {
+        reg.closed--;
+        if (reg.closed === 0) NF.pushNews(sim, "【港口】" + reg.name + " 的 " + reg.portName + " 解除限流重新开放 → 与邻区的跨区扩散恢复。", [reg.id], "port");
+      }
+      if (reg.port > 0) reg.port--;
+      if (reg.storm > 0) reg.storm--;
       if (reg.drought > 0) reg.drought--;
       if (reg.protect > 0) reg.protect--;
       if (reg.cull > 0) reg.cull--;
@@ -291,7 +319,7 @@
       sim.R[i] = NF.clamp(r, 0, 1);
     }
 
-    // 扩散（资源/物种；关闭走廊降低跨区扩散）
+    // 扩散（资源/物种；关闭走廊降低跨区扩散；开放港口使跨区交流加快 ×1.6）
     const tmpR = new Float32Array(NF.CELLS);
     const tmpA = new Float32Array(NF.CELLS);
     const tmpB = new Float32Array(NF.CELLS);
@@ -300,22 +328,24 @@
       for (let x = 0; x < G; x++) {
         const i = y * G + x;
         const rid = sim.regionId[i];
-        let sr = 0, sa = 0, sb = 0, cnt = 0;
+        let sr = 0, sa = 0, sb = 0, sw = 0;
         const nbs = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]];
         for (const [nx, ny] of nbs) {
           if (nx < 0 || ny < 0 || nx >= G || ny >= G) continue;
           const j = ny * G + nx;
           const nrid = sim.regionId[j];
+          let w = 1;
           if (nrid !== rid) {
             const ra = sim.regions[rid], rb = sim.regions[nrid];
             if (ra.closed > 0 || rb.closed > 0) continue;
+            if (ra.port > 0 || rb.port > 0) w = NF.PORT_SPREAD || 1.6;
           }
-          sr += sim.R[j]; sa += sim.A[j]; sb += sim.B[j]; cnt++;
+          sr += sim.R[j] * w; sa += sim.A[j] * w; sb += sim.B[j] * w; sw += w;
         }
-        if (!cnt) { tmpR[i] = sim.R[i]; tmpA[i] = sim.A[i]; tmpB[i] = sim.B[i]; continue; }
-        tmpR[i] = sim.R[i] + D_R * (sr / cnt - sim.R[i]);
-        tmpA[i] = sim.A[i] + D_A * (sa / cnt - sim.A[i]);
-        tmpB[i] = sim.B[i] + D_B * (sb / cnt - sim.B[i]);
+        if (!sw) { tmpR[i] = sim.R[i]; tmpA[i] = sim.A[i]; tmpB[i] = sim.B[i]; continue; }
+        tmpR[i] = sim.R[i] + D_R * (sr / sw - sim.R[i]);
+        tmpA[i] = sim.A[i] + D_A * (sa / sw - sim.A[i]);
+        tmpB[i] = sim.B[i] + D_B * (sb / sw - sim.B[i]);
       }
     }
     sim.R = tmpR; sim.A = tmpA; sim.B = tmpB;
@@ -333,6 +363,7 @@
       if (reg.climate === "arid") { ca += sim.statsA.arid; cb += sim.statsB.arid; }
       if (reg.coop > 0) { ca += 0.10; cb += 0.10; }
       if (reg.protect > 0) ca *= 0.85;
+      if (reg.storm > 0) { ca *= 0.75; cb *= 0.75; }
       const alpha = 0.85 * sim.statsB.comp; // B 对 A 的压制
       const beta = 0.85 * sim.statsA.comp + (sim.statsA.suppressB || 0); // A 对 B 的压制
       const mortA = 0.0042 * (1 + (sim.statsA.mortality || 0));
@@ -359,14 +390,14 @@
       reg.alert = reg.stability;
       if (reg.stability >= 1) {
         reg.collapsed = true;
-        NF.pushNews(sim, "【崩溃】" + reg.name + "稳定度达到 100%，当地持续压制 A。", [reg.id], "collapse");
+        NF.pushNews(sim, "【崩溃】" + reg.name + "（" + reg.city + "）稳定度达到 100% → 该区崩溃，当地 A 每 1 天 ×0.985 持续衰减。", [reg.id], "collapse");
       } else if (reg.stability > 0.8 && reg.reactStage < 3) {
         reg.reactStage = 3;
         reg.cull = 80;
         const cells = NF.regionCells(reg.id);
         const cull = 1 - 0.25 * (1 - (sim.statsA.cullResist || 0));
         for (const i of cells) sim.A[i] *= cull;
-        NF.pushNews(sim, "【清除】" + reg.name + "稳定度超过 80%，当地 A 减少 " + Math.round((1-cull)*1000)/10 + "%。", [reg.id], "cull");
+        NF.pushNews(sim, "【清除】" + reg.name + "（" + reg.city + "）稳定度超过 80% → 当地 A 减少 " + Math.round((1-cull)*1000)/10 + "%，并锁定 80 天。", [reg.id], "cull");
       } else if (reg.stability > 0.55 && reg.reactStage < 2) {
         reg.reactStage = 2;
         const cells = NF.regionCells(reg.id);
@@ -374,11 +405,11 @@
         for (const i of cells) {
           if (sim.rng() < 0.18) { sim.B[i] = NF.clamp(sim.B[i] + 0.25, 0, 1); added++; }
         }
-        NF.pushNews(sim, "【投放 B】" + reg.name + "稳定度超过 55%，向 " + added + " 格投放 B。", [reg.id], "introduce");
+        NF.pushNews(sim, "【投放 B】" + reg.name + "（" + reg.city + "）稳定度超过 55% → 向 " + added + " 格投放 B（每格 +0.25），当地 B 约 +" + (added * 0.25).toFixed(1) + "。", [reg.id], "introduce");
       } else if (reg.stability > 0.3 && reg.reactStage < 1) {
         reg.reactStage = 1;
         reg.closed = 90;
-        NF.pushNews(sim, "【限流】" + reg.name + "超过 30%，跨区扩散受限 90 tick。", [reg.id], "limit");
+        NF.pushNews(sim, "【限流】" + reg.name + " 的 " + reg.portName + " 因稳定度超过 30% 关闭 90 天 → 与邻区的跨区扩散中断。", [reg.id], "limit");
       }
     }
 
@@ -447,7 +478,7 @@
       sim.winner = scoreA > scoreB ? "A" : scoreB > scoreA ? "B" : (sim.mode === "vs" ? "draw" : "A");
       const verdict = scoreA === scoreB ? (sim.mode === "vs" ? "双人同分，判为平局" : "单人同分，A 胜")
         : sim.winner + " 领先 " + Math.abs(scoreA-scoreB) + " 分";
-      NF.pushNews(sim, "【终局】达到 " + sim.maxTicks + " tick，" + verdict + "。");
+      NF.pushNews(sim, "【终局】达到 " + sim.maxTicks + " 天，" + verdict + "。");
     }
   };
 
@@ -486,12 +517,45 @@
 
   NF.applyDrought = function (sim, regionIds, duration) {
     for (const id of regionIds) sim.regions[id].drought = Math.max(sim.regions[id].drought, duration);
-    NF.pushNews(sim, "【环境】" + regionIds.map(i => sim.regions[i].name).join("、") + " 干旱 " + duration + " tick。", regionIds);
+    NF.pushNews(sim, "【环境】" + regionIds.map(i => sim.regions[i].name).join("、") + " 干旱 " + duration + " 天 → 资源再生 ×" + NF.DROUGHT_REGEN + "，依赖资源的增长放缓。", regionIds);
   };
 
   NF.applyClose = function (sim, regionIds, duration) {
     for (const id of regionIds) sim.regions[id].closed = Math.max(sim.regions[id].closed, duration);
-    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 关闭走廊 " + duration + " tick。", regionIds);
+    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 关闭走廊 " + duration + " 天 → 跨区扩散暂停，区内仍可扩散。", regionIds);
+  };
+
+  function adjacentRegionIds(id) {
+    const col = id % 4, row = Math.floor(id / 4), ids = [];
+    if (row > 0) ids.push(id - 4);
+    if (row < 2) ids.push(id + 4);
+    if (col > 0) ids.push(id - 1);
+    if (col < 3) ids.push(id + 1);
+    return ids;
+  }
+
+  NF.applyPort = function (sim, regionIds, duration) {
+    for (const id of regionIds) sim.regions[id].port = Math.max(sim.regions[id].port || 0, duration);
+    const portNames = regionIds.map(i => sim.regions[i].portName).join("、");
+    const own = new Set(regionIds), adj = new Set();
+    for (const id of regionIds) for (const n of adjacentRegionIds(id)) if (!own.has(n)) adj.add(n);
+    const adjNames = Array.from(adj).map(i => NF.REGION_NAMES[i]).join("、") || "其他地区";
+    NF.pushNews(sim, "【港口】" + portNames + " 开放 " + duration + " 天 → 与 " + adjNames + " 的跨区扩散 ×" + (NF.PORT_SPREAD || 1.6) + "，A/B 传播加快。", regionIds, "port");
+  };
+
+  NF.applyClosePort = function (sim, regionIds, duration) {
+    for (const id of regionIds) sim.regions[id].closed = Math.max(sim.regions[id].closed, duration);
+    const portNames = regionIds.map(i => sim.regions[i].portName).join("、");
+    const own = new Set(regionIds), adj = new Set();
+    for (const id of regionIds) for (const n of adjacentRegionIds(id)) if (!own.has(n)) adj.add(n);
+    const adjNames = Array.from(adj).map(i => NF.REGION_NAMES[i]).join("、") || "其他地区";
+    NF.pushNews(sim, "【港口】" + portNames + " 关闭 " + duration + " 天 → 与 " + adjNames + " 的跨区扩散中断。", regionIds, "port");
+  };
+
+  NF.applyStorm = function (sim, regionIds, duration) {
+    for (const id of regionIds) sim.regions[id].storm = Math.max(sim.regions[id].storm || 0, duration);
+    const cities = regionIds.map(i => sim.regions[i].city).join("、");
+    NF.pushNews(sim, "【风暴】" + cities + " 等地遭遇风暴 " + duration + " 天 → 当地 A/B 定殖增长率 ×0.75。", regionIds, "storm");
   };
 
   NF.applyIntroduceB = function (sim, regionIds, amount) {
@@ -499,7 +563,7 @@
       const cells = NF.regionCells(id);
       for (const i of cells) if (sim.rng() < 0.18) sim.B[i] = NF.clamp(sim.B[i] + amount, 0, 1);
     }
-    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 投放物种 B。", regionIds);
+    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 投放物种 B（密度 +" + amount + "）→ 当地 B 生物量上升。", regionIds);
   };
 
   NF.applyProtect = function (sim, regionIds, stability) {
@@ -508,7 +572,7 @@
       reg.stability = NF.clamp(reg.stability + stability, 0, 1.2);
       reg.protect = 60;
     }
-    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 启动保护区，稳定度 +" + Math.round(stability * 100) + " 个百分点。", regionIds);
+    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 启动保护区，稳定度 +" + Math.round(stability * 100) + " 个百分点 → 该区 A 扩张 ×0.85，保护 60 天。", regionIds);
   };
 
   NF.applyCull = function (sim, regionIds, fraction) {
@@ -517,7 +581,7 @@
       const cells = NF.regionCells(id);
       for (const i of cells) sim.A[i] *= (1 - eff);
     }
-    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 清除 A 种群 " + Math.round(eff * 1000)/10 + "%。", regionIds);
+    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 清除 A 种群 " + Math.round(eff * 1000)/10 + "% → 受影响地区 A 直接减少。", regionIds);
   };
 
   NF.applyResourceShift = function (sim, pattern, strength) {
@@ -535,7 +599,7 @@
       // 均匀化：向 0.5 拉
       for (let i = 0; i < NF.CELLS; i++) sim.R[i] = NF.clamp(sim.R[i] * (1 - strength) + 0.5 * strength, 0.05, 1);
     }
-    NF.pushNews(sim, "【环境】资源向" + (pattern === "center" ? "中央" : "均匀") + "重新分布。");
+    NF.pushNews(sim, "【环境】资源向" + (pattern === "center" ? "中央" : "均匀") + "重新分布 → " + (pattern === "center" ? "中心格资源上升、边缘下降。" : "各区资源向 0.5 均匀化。"));
   };
 
   NF.applyPoison = function (sim, targetSide, regionIds, intensity) {
@@ -548,7 +612,7 @@
       for (const i of cells) arr[i] *= (1 - intensity * 0.25);
     }
     sim.poison++;
-    NF.pushNews(sim, "【投毒】在" + regionIds.map(i => sim.regions[i].name).join("、") + "对 " + targetSide + " 投毒，稳定度上升。", regionIds);
+    NF.pushNews(sim, "【投毒】在" + regionIds.map(i => sim.regions[i].name).join("、") + " 对 " + targetSide + " 投毒 → 目标生物量 −" + Math.round(intensity * 25) + "%，稳定度 +" + Math.round(intensity * 30) + " 个百分点。", regionIds);
   };
 
   NF.applyCooperation = function (sim, regionIds, benefit, duration) {
@@ -558,7 +622,7 @@
       reg.protect = Math.max(reg.protect, 0);
       reg.coop = Math.max(reg.coop || 0, duration);
     }
-    NF.pushNews(sim, "【合作】在 " + regionIds.map(i => sim.regions[i].name).join("、") + " 共享资源 " + duration + " tick。", regionIds);
+    NF.pushNews(sim, "【合作】在 " + regionIds.map(i => sim.regions[i].name).join("、") + " 共享资源 " + duration + " 天 → 两物种增长率 +10%。", regionIds);
   };
 
   // T18 实验 1 数据口径：不操作 A 的基线局（600 tick），返回验证实验设计 §7 CSV 所需的全部指标。

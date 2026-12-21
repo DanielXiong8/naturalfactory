@@ -19,7 +19,7 @@
     </div>
     <div class="ticker" aria-live="off"><span class="tickerTag">快讯</span><span id="tickerText">选择起点 · 收集 EP · 进化三树 · 观察稳定度</span></div>
     <div class="hudRight">
-      <span class="clock">时刻 <b id="hTick">0</b> / 600</span>
+      <span class="clock">第 <b id="hTick">0</b> / 600 天</span>
       <button id="btnPause">暂停</button>
       <div class="group" aria-label="模拟速度">
         <button data-speed="1" class="spd active">1×</button>
@@ -30,7 +30,7 @@
   </header>
   <div id="main">
     <div id="mapWrap">
-      <canvas id="map" width="1088" height="1088" aria-label="世界地图：大陆与海洋中的 12 个地区，点击金色气泡收集 EP，点击陆地地区查看详情"></canvas>
+      <canvas id="map" width="1920" height="1080" aria-label="世界地图：大陆与海洋中的 12 个地区，点击金色气泡收集 EP，点击陆地地区查看详情"></canvas>
       <div class="mapHud">
         <div class="group" id="layers">
           <button data-layer="all" class="active" aria-pressed="true">综合</button>
@@ -62,11 +62,11 @@
         <div id="regions"></div>
         <div id="regionEvent" class="small"></div>
       </section>
-      <section id="log">
-        <div class="row"><h2>生态新闻</h2><button class="link" id="btnAreaNews" hidden></button><button class="link" id="btnNews">全部记录 ↗</button></div>
-        <div id="news"></div>
-      </section>
-    </aside>
+      </aside>
+    <section id="log">
+      <div class="row"><h2>生态事件</h2><button class="link" id="btnAreaNews" hidden></button><button class="link" id="btnNews">全部记录 ↗</button></div>
+      <div id="news"></div>
+    </section>
   </div>
   <footer id="bottom">
     <button id="btnEvolve" class="primary bigAction"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 4.8v9.4l-8 4.8-8-4.8V7.3z" fill="currentColor" opacity=".22"/><path d="M12 2.5l8 4.8v9.4l-8 4.8-8-4.8V7.3zM12 7v10M8.2 9.4l7.6 5.2M15.8 9.4l-7.6 5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>进化树</button>

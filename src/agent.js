@@ -4,20 +4,36 @@
 (function () {
   const NF = (window.NF = window.NF || {});
 
+  // 真实世界地区名 + 港口/城镇名（按 12 个地区分组；长名优先，避免“非洲南部”同时命中“非洲”）
   const REGION_WORDS = [
-    { words: ["北原"], ids: [0] }, { words: ["北岭"], ids: [1] }, { words: ["北泽"], ids: [2] }, { words: ["北林"], ids: [3] },
-    { words: ["西丘"], ids: [4] }, { words: ["中央"], ids: [5] }, { words: ["东谷"], ids: [6] }, { words: ["东岸"], ids: [7] },
-    { words: ["南沙"], ids: [8] }, { words: ["南野"], ids: [9] }, { words: ["南湖"], ids: [10] }, { words: ["南湾"], ids: [11] }
+    { words: ["北美洲", "北美", "纽约", "洛杉矶", "纽约港", "洛杉矶港"], ids: [0] },
+    { words: ["欧洲", "伦敦", "巴黎", "鹿特丹", "鹿特丹港", "汉堡港"], ids: [1] },
+    { words: ["北亚", "莫斯科", "新西伯利亚", "海参崴", "海参崴港", "圣彼得堡港"], ids: [2] },
+    { words: ["东亚", "东京", "北京", "上海", "上海港", "东京港"], ids: [3] },
+    { words: ["南美西部", "利马", "圣地亚哥", "利马港", "瓦尔帕莱索港"], ids: [4] },
+    { words: ["非洲", "开罗", "拉各斯", "亚历山大港", "拉各斯港"], ids: [5] },
+    { words: ["南亚", "孟买", "德里", "孟买港", "科伦坡港"], ids: [6] },
+    { words: ["东南亚", "新加坡", "曼谷", "新加坡港", "曼谷港"], ids: [7] },
+    { words: ["南美东南部", "圣保罗", "布宜诺斯艾利斯", "桑托斯港", "布宜诺斯艾利斯港"], ids: [8] },
+    { words: ["非洲南部", "开普敦", "约翰内斯堡", "开普敦港", "德班港"], ids: [9] },
+    { words: ["南洋群岛", "雅加达", "马尼拉", "雅加达港", "马尼拉港"], ids: [10] },
+    { words: ["大洋洲", "澳大利亚", "悉尼", "墨尔本", "悉尼港", "墨尔本港"], ids: [11] }
   ];
 
   function regionIdsFrom(text) {
     const out = new Set();
-    for (const r of REGION_WORDS) for (const w of r.words) if (text.includes(w)) r.ids.forEach(i => out.add(i));
-    if (text.includes("北")) [0, 1, 2, 3].forEach(i => out.add(i));
-    if (text.includes("南")) [8, 9, 10, 11].forEach(i => out.add(i));
-    if (text.includes("东")) [3, 7, 11].forEach(i => out.add(i));
-    if (text.includes("西")) [0, 4, 8].forEach(i => out.add(i));
-    if (text.includes("中")) out.add(5);
+    for (const r of REGION_WORDS) for (const w of r.words) {
+      if (w === "非洲" && text.includes("非洲南部")) continue;
+      if (text.includes(w)) r.ids.forEach(i => out.add(i));
+    }
+    // 没有命中具体地名时，才按方位词（北/南/东/西/中）粗选地区
+    if (!out.size) {
+      if (text.includes("北")) [0, 1, 2, 3].forEach(i => out.add(i));
+      if (text.includes("南")) [8, 9, 10, 11].forEach(i => out.add(i));
+      if (text.includes("东")) [3, 7, 11].forEach(i => out.add(i));
+      if (text.includes("西")) [0, 4, 8].forEach(i => out.add(i));
+      if (text.includes("中")) out.add(5);
+    }
     if (/全部|所有|全区|全图|整个/.test(text)) for (let i = 0; i < 12; i++) out.add(i);
     return Array.from(out);
   }
@@ -46,7 +62,7 @@
     return ids.map(i => NF.REGION_NAMES[i]).join("、");
   }
 
-  NF.agentPrompt = "试试：北方干旱 50 tick / 东区关闭走廊 30 tick / 在南区投放物种 B / 西区启动保护区 / 把资源向中央聚集";
+  NF.agentPrompt = "试试：上海港开放 60 天 / 关闭鹿特丹港 30 天 / 纽约风暴 20 天 / 北方干旱 50 天 / 把资源向中央聚集";
 
   NF.parseCommand = function (raw) {
     const text = String(raw || "").trim();
@@ -70,6 +86,21 @@
       // 规则冻结（2026-12-15）：干旱再生系数固定 ×0.45（NF.DROUGHT_REGEN），语句里的“减半/减少”等只作定性描述
       const regen = NF.DROUGHT_REGEN;
       return { ok: true, raw: text, event: { type: "drought", regionIds: ids, regionLabel: regionLabel(ids), regen, duration: dur } };
+    }
+
+    if (/(开放|开启|开通|启用).*(港口|口岸|码头|港)|(港口|口岸|码头|港).*(开放|开启|开通|启用)/.test(text)) {
+      if (!ids.length) return { ok: false, clarify: "开放港口的区域不明确：可写港口名（如上海港）或地区名。", raw: text };
+      return { ok: true, raw: text, event: { type: "port", regionIds: ids, regionLabel: regionLabel(ids), duration: dur } };
+    }
+
+    if (/(关闭|封闭|停运).*(港口|口岸|码头|港)|(港口|口岸|码头|港).*(关闭|封闭|停运)/.test(text)) {
+      if (!ids.length) return { ok: false, clarify: "关闭港口的区域不明确：可写港口名（如鹿特丹港）或地区名。", raw: text };
+      return { ok: true, raw: text, event: { type: "close_port", regionIds: ids, regionLabel: regionLabel(ids), duration: dur } };
+    }
+
+    if (/风暴|台风|飓风/.test(text)) {
+      if (!ids.length) return { ok: false, clarify: "风暴影响的区域不明确：可写城市名（如纽约）或地区名。", raw: text };
+      return { ok: true, raw: text, event: { type: "storm", regionIds: ids, regionLabel: regionLabel(ids), duration: dur } };
     }
 
     if (/关闭|封路|隔离|走廊|封锁/.test(text)) {
@@ -112,13 +143,16 @@
       return { ok: true, raw: text, event: { type: "cooperation", regionIds: ids, regionLabel: regionLabel(ids), benefit: 0.2, cost: 0.1, duration: dur } };
     }
 
-    return { ok: false, clarify: "我没听懂。可以换成：干旱 / 关闭走廊 / 投放 B / 保护区 / 清除 A / 资源向中央 / 升温 / 合作 / 投毒。", raw: text };
+    return { ok: false, clarify: "我没听懂。可以换成：开放港口 / 关闭港口 / 风暴 / 干旱 / 关闭走廊 / 投放 B / 保护区 / 清除 A / 资源向中央 / 升温 / 合作 / 投毒。", raw: text };
   };
 
   NF.applyAgentEvent = function (sim, ev) {
     if (!ev) return;
     switch (ev.type) {
       case "drought": NF.applyDrought(sim, ev.regionIds, ev.duration); break;
+      case "port": NF.applyPort(sim, ev.regionIds, ev.duration); break;
+      case "close_port": NF.applyClosePort(sim, ev.regionIds, ev.duration); break;
+      case "storm": NF.applyStorm(sim, ev.regionIds, ev.duration); break;
       case "close_corridor": NF.applyClose(sim, ev.regionIds, ev.duration); break;
       case "introduce_B": NF.applyIntroduceB(sim, ev.regionIds, ev.amount); break;
       case "protect": NF.applyProtect(sim, ev.regionIds, ev.stability); break;
@@ -131,7 +165,7 @@
       case "cooperation": NF.applyCooperation(sim, ev.regionIds, ev.benefit, ev.duration); break;
       case "climate":
         for (const id of ev.regionIds) sim.regions[id].climate = ev.climate;
-        NF.pushNews(sim, "【环境】" + ev.regionLabel + " 气候转为 " + (NF.CLIMATE_CN[ev.climate] || ev.climate) + "。", ev.regionIds);
+        NF.pushNews(sim, "【环境】" + ev.regionLabel + " 气候转为 " + (NF.CLIMATE_CN[ev.climate] || ev.climate) + " → 按该区气候与两物种适应属性重新计算增长。", ev.regionIds);
         break;
       default:
         NF.pushNews(sim, "【Agent】未识别事件：" + ev.type);
