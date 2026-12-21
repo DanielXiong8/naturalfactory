@@ -359,3 +359,161 @@ dialog.evolve .treeHint{margin:.15rem 0 .6rem;padding:.42rem .72rem;min-height:2
 
 /* 首屏必须盖住地图 HUD/面板/事件浮层（#panel/#log/#geoInfo 有 z-index:2） */
 #start{z-index:10}
+
+/* ---------- 主动能力条（Plague Inc ACTIVE ABILITIES 风格） ---------- */
+#abilityDock{position:absolute;left:.5rem;top:3rem;z-index:3;width:5.7rem;display:flex;flex-direction:column;gap:.28rem;padding:.38rem .32rem .4rem;background:#07191cd9;border:1px solid #35565b;border-radius:.6rem;backdrop-filter:blur(2px);box-shadow:0 .2rem .7rem #02101299}
+#abilityDock .dockTitle{font-size:.72rem;letter-spacing:.08rem;color:var(--muted);text-align:center;font-weight:700}
+#abilityDock button{display:flex;flex-direction:column;align-items:center;gap:.08rem;padding:.35rem .15rem;font-size:.8rem;line-height:1.2;white-space:normal;background:#0f2c30;border:1px solid #3b5c62;border-radius:.45rem}
+#abilityDock button span{font-size:.82rem;font-weight:700}
+#abilityDock button small{font-size:.68rem;color:var(--gold);font-weight:600}
+#abilityDock button:disabled{opacity:.5;cursor:not-allowed}
+#abilityDock button.active{border-color:var(--gold);background:#263522;box-shadow:0 0 0 1px #ffcf6566, inset 0 0 0 1px #ffcf6533}
+#abilityDock button.active small{color:var(--mint)}
+@media (max-width:730px) and (orientation:portrait){
+  #abilityDock{top:auto;bottom:.3rem;left:.3rem;flex-direction:row;align-items:stretch;width:auto;max-width:calc(100% - .6rem);padding:.25rem .3rem;gap:.25rem}
+  #abilityDock .dockTitle{display:none}
+  #abilityDock button{flex:1;padding:.28rem .35rem;font-size:.72rem}
+}
+
+/* 增加全球防御研究条后压缩右栏间距，保证 800×600 不溢出 */
+#panel{gap:.28rem}
+#panel > section{padding:.34rem .58rem}
+#panel .traits{gap:.1rem;margin-top:.22rem}
+#panel .defenseCard .bar{margin:.2rem 0}
+#panel .defenseCard .row{margin:0}
+#panel #regions{margin-top:.1rem}
+
+/* ---------- Plague Inc.main HUD alignment (2026-12-21) ----------
+   Full-bleed map; top-left NEWS strip; top-right date & speed;
+   bottom-left DISEASE/进化树 + EP; bottom-center world stats; right country drawer. */
+#stage{grid-template-rows:3.2rem 36rem 5.8rem}
+#top{height:3.2rem;padding:0 .65rem;background:linear-gradient(180deg,#06161df2,#081b22cc);border-bottom:1px solid #23434e;gap:.6rem;overflow:hidden}
+.newsBar{flex:1;min-width:0;max-width:44rem;height:2.25rem;display:flex;align-items:center;gap:.45rem;padding:0 1.1rem 0 .5rem;background:linear-gradient(180deg,#0d2d36ee,#071a20ee);border:1px solid #2e5864;border-radius:.32rem;clip-path:polygon(0 0,100% 0,calc(100% - .75rem) 100%,0 100%);box-shadow:0 .13rem .55rem #01090c99;overflow:hidden}
+.newsBar .logo{display:inline-flex;align-items:center;gap:.28rem;font-size:.85rem;letter-spacing:.04rem;color:#e8f4ef;flex:none}
+.newsBar .logoMark{width:1.18rem;height:1.18rem;color:var(--mint)}
+.newsTag{flex:none;font-size:.68rem;font-weight:800;letter-spacing:.08rem;color:#f2fffb;background:#155562;border:1px solid #3c8d99;border-radius:.16rem;padding:.06rem .35rem;line-height:1.25}
+.ticker{flex:1;min-width:0;display:block;background:none;border:0;padding:0;border-radius:0;font-size:.88rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#tickerText{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#dceae5}
+.newsMore{flex:none;border:0;background:none;color:var(--mint);padding:.05rem .3rem;font-size:.8rem}
+.newsMore:hover{background:#1c4b53}
+.hudRight{gap:.4rem}
+.hudRight .clock{font-size:.85rem;color:#cfe0dc}
+.hudRight .clock small{font-size:.66rem;color:var(--muted);letter-spacing:.08em;margin-right:.15rem}
+.hudRight #btnPause{padding:.22rem .62rem;font-size:.86rem}
+.hudRight .group{padding:.1rem}
+.hudRight .group button{padding:.18rem .46rem;font-size:.82rem}
+
+/* right country drawer, no longer covers the whole map */
+#panel{right:.5rem;top:.5rem;width:12.6rem;max-height:calc(100% - 1rem);gap:0;pointer-events:none}
+#panel > section{pointer-events:auto;background:linear-gradient(180deg,#0a252df0,#071a20f0);border:1px solid #2e5360;border-radius:.42rem;padding:.36rem .48rem;font-size:.8rem;box-shadow:0 .2rem .8rem #01090caa;backdrop-filter:blur(3px)}
+#panel h2{font-size:.84rem}
+#panel h2:before{height:.78rem;width:.22rem}
+#panel #regionDetail{max-width:6.2rem;font-size:.68rem}
+#panel #regions{margin-top:.16rem;gap:0}
+#panel .rg{font-size:.78rem;line-height:1.3;padding:.01rem .16rem;gap:.22rem}
+#panel .rg span:last-child{width:4.35rem}
+#panel .rg .bar{height:.24rem}
+#panel #regionEvent{font-size:.7rem;line-height:1.3}
+
+/* layer switcher & legend, compact upper-left */
+.mapHud{top:.5rem;left:.5rem;gap:.35rem}
+.mapHud #layers,.mapHud #legend{background:#071a20e0;border:1px solid #2e5360;border-radius:.35rem;backdrop-filter:blur(2px)}
+.mapHud #layers{padding:.1rem}
+.mapHud #layers button{font-size:.8rem;padding:.2rem .48rem}
+.mapHud #legend{padding:.18rem .48rem;font-size:.74rem;gap:.42rem}
+
+/* active abilities: circular Plague-style ability buttons on the left edge */
+#abilityDock{left:.55rem;top:3.25rem;width:4.75rem;gap:.18rem;padding:.28rem .2rem .34rem;background:#071a20d9;border:1px solid #2e5360;border-radius:.42rem;box-shadow:0 .2rem .8rem #01090caa;backdrop-filter:blur(3px)}
+#abilityDock .dockTitle{font-size:.6rem;letter-spacing:.1em}
+#abilityDock button{gap:.12rem;padding:.24rem .08rem .2rem;background:transparent;border:1px solid transparent;border-radius:.38rem}
+#abilityDock button:hover:not(:disabled){background:#12333ae6;border-color:#3b6a74}
+#abilityDock .abIcon{display:flex;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;border-radius:50%;font-size:1rem;font-weight:800;color:#0c201c;background:radial-gradient(circle at 35% 30%,#b9ffe5,#48c9a4);border:.12rem solid #9fffe0;box-shadow:0 0 .55rem #79edc355}
+#abilityDock button:nth-child(2) .abIcon{background:radial-gradient(circle at 35% 30%,#fff0bf,#e0b04c);border-color:#ffe09b;color:#3b2c08;box-shadow:0 0 .55rem #ffcf6544}
+#abilityDock button:nth-child(3) .abIcon{background:radial-gradient(circle at 35% 30%,#c7e6ff,#629fd6);border-color:#b8dcff;color:#0d2438;box-shadow:0 0 .55rem #94cbff44}
+#abilityDock .abName{font-size:.68rem;font-weight:700;line-height:1.15;white-space:nowrap}
+#abilityDock button small{font-size:.6rem;font-weight:600}
+#abilityDock button.active{border-color:var(--gold);background:#263522d9;box-shadow:0 0 0 1px #ffcf6555}
+#abilityDock button:disabled{opacity:.45}
+#abilityDock button:disabled .abIcon{filter:grayscale(.7)}
+
+/* bottom-left event feed */
+#log{left:.55rem;bottom:.55rem;width:17.4rem;height:6.4rem;padding:.34rem .5rem .4rem;background:linear-gradient(180deg,#0a252de8,#071a20e8);border:1px solid #2e5360;border-radius:.42rem;font-size:.8rem;box-shadow:0 .2rem .8rem #01090caa;backdrop-filter:blur(3px)}
+#log h2{font-size:.82rem}
+#log #news{font-size:.76rem}
+#log .newsRow{grid-template-columns:2.1rem 1fr;gap:.25rem;line-height:1.38;padding:.2rem .18rem}
+#log .newsRow b{font-size:.68rem}
+#log .newsRow em{font-size:.72rem}
+
+/* selected region environment line, floating above map bottom center */
+#geoInfo{left:50%;right:auto;bottom:.55rem;transform:translateX(-50%);max-width:28rem;text-align:center;background:#0a252de8;border:1px solid #2e5360;border-radius:.38rem;padding:.28rem .6rem;font-size:.72rem;line-height:1.35;box-shadow:0 .2rem .7rem #01090c99;backdrop-filter:blur(3px)}
+
+/* bottom HUD: DISEASE | world stats | tools */
+#bottom{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.55rem;height:5.8rem;padding:.3rem .65rem;background:linear-gradient(180deg,#0a222df2,#06141b);border-top:1px solid #2c5360;box-shadow:0 -.2rem .8rem #01090c88;overflow:hidden}
+#btnEvolve.diseaseBtn{display:flex;align-items:center;gap:.42rem;height:3.65rem;min-width:11.6rem;padding:.3rem .48rem .3rem .6rem;background:linear-gradient(180deg,#c94f43,#8b2d29);border:1px solid #ff958466;border-radius:.46rem;color:#fff;box-shadow:0 .16rem 0 #551915,0 .22rem .6rem #00000066,inset 0 1px #ffffff26;text-align:left}
+#btnEvolve.diseaseBtn:hover:not(:disabled){background:linear-gradient(180deg,#df6254,#9e3630);border-color:#ffb4a5}
+#btnEvolve.diseaseBtn>svg{width:1.7rem;height:1.7rem;flex:none;color:#fff}
+.diseaseText{display:flex;flex-direction:column;line-height:1.06;text-align:left}
+.diseaseText small{font-size:.58rem;letter-spacing:.11em;color:#ffd8d0;font-weight:700}
+.diseaseText b{font-size:1.1rem;font-weight:800;color:#fff}
+.diseaseBtn .epBadge{margin-left:auto;padding:.14rem .42rem .14rem .26rem;background:#191a12e6;border:1px solid #b98f38;box-shadow:inset 0 0 0 1px #ffffff0d}
+.diseaseBtn .epBadge svg{width:.98rem;height:.98rem}
+.diseaseBtn .epBadge span{font-size:.62rem}
+.diseaseBtn .epBadge b{font-size:1.08rem;min-width:1.05em}
+
+#worldHud{min-width:0;height:100%;display:flex;flex-direction:column;justify-content:center;gap:.16rem}
+.hudCards{display:grid;grid-template-columns:1fr 1.12fr;gap:.42rem;min-height:0}
+#worldHud section{background:#0a222ae6;border:1px solid #2b4d59;border-radius:.38rem;padding:.24rem .5rem;font-size:.76rem;color:var(--muted)}
+#worldHud .row{gap:.3rem}
+#worldHud h2{display:flex;align-items:center;gap:.3rem;font-size:.78rem;letter-spacing:.01rem}
+#worldHud h2:before{content:"";width:.2rem;height:.72rem;border-radius:.1rem;background:var(--gold);flex:none}
+#worldHud .defenseCard h2:before{background:var(--blue)}
+#worldHud #score{font-size:.68rem;color:var(--gold);white-space:nowrap}
+#worldHud .traits{display:flex;gap:.5rem;margin-top:.14rem}
+#worldHud .traits>div{flex:1;font-size:.68rem;min-width:0}
+#worldHud .traits b{float:right;font-size:.7rem}
+#worldHud .traits .bar{height:.24rem;margin:.12rem 0 0}
+#worldHud .defenseCard{display:grid;grid-template-columns:1.08fr 1fr;grid-template-rows:auto auto auto;column-gap:.5rem;row-gap:.02rem;align-items:center}
+#worldHud .defenseCard>.row:first-child{grid-column:1/-1}
+#worldHud .defenseCard>.row:nth-child(2){grid-column:1;grid-row:2;font-size:.68rem}
+#worldHud .defenseCard>.row:nth-child(2) .small{display:none}
+#worldHud .defenseCard>.threshold{grid-column:1;grid-row:3}
+#worldHud .defenseCard>.row:nth-child(4){grid-column:2;grid-row:2;font-size:.68rem}
+#worldHud .defenseCard>.row:nth-child(4) .small{display:none}
+#worldHud .defenseCard>.bar:not(.threshold){grid-column:2;grid-row:3}
+#worldHud .gaugeVal{font-size:.88rem}
+#worldHud .threshold{height:.36rem;margin:.12rem 0}
+#worldHud .defenseCard .bar{margin:.12rem 0;height:.3rem}
+#worldHud #labResearch{font-size:.8rem;color:var(--blue)}
+#bottom #hint{width:100%;flex:none;order:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#9bb8b6;background:transparent;border:0;border-radius:0;font-size:.72rem;font-weight:500;padding:0 .1rem;line-height:1.3}
+#bottom #hint:not(:disabled)::after{content:" ↗";color:var(--mint)}
+#bottom #hint:not(:disabled):hover{border-color:transparent;color:var(--text)}
+
+.dockTools{gap:.32rem}
+.dockTools button{padding:.34rem .58rem;font-size:.8rem;background:#0f2b33;border:1px solid #355a66;border-radius:.36rem}
+.dockTools button:hover:not(:disabled){background:#1a4650;border-color:var(--mint)}
+#bottom #btnChart,#bottom #btnAgent,#bottom #btnRestart{color:#e3f1ec}
+
+@media (max-width:730px) and (orientation:portrait){
+  #top{height:auto;padding:.4rem .5rem;gap:.35rem}
+  .newsBar{flex:1 1 100%;max-width:none;height:auto;min-height:2.1rem;clip-path:none;padding:.3rem .55rem .3rem .4rem}
+  .hudRight{flex:1 1 100%;justify-content:space-between}
+  #main{padding:.5rem;gap:.45rem}
+  .mapHud{top:.3rem;left:.3rem;right:.3rem}
+  #abilityDock{top:auto;bottom:.3rem;left:.3rem;flex-direction:row;align-items:stretch;width:auto;max-width:calc(100% - .6rem);padding:.2rem .25rem;gap:.2rem}
+  #abilityDock .dockTitle{display:none}
+  #abilityDock button{flex:1;flex-direction:row;justify-content:center;gap:.28rem;padding:.24rem .28rem}
+  #abilityDock .abIcon{width:1.55rem;height:1.55rem;font-size:.76rem}
+  #abilityDock .abName{font-size:.68rem}
+  #panel{position:static;width:auto;max-height:none;pointer-events:auto}
+  #panel #regions{grid-template-columns:repeat(2,1fr);gap:.06rem .55rem}
+  #log{position:static;width:auto;height:auto;max-height:none}
+  #geoInfo{position:static;left:auto;right:auto;bottom:auto;transform:none;max-width:none;text-align:left;pointer-events:auto}
+  #bottom{display:flex;flex-wrap:wrap;height:auto;align-items:stretch;gap:.3rem;padding:.4rem .5rem}
+  #btnEvolve.diseaseBtn{flex:1 1 48%;min-width:0;height:3.2rem}
+  .dockTools{flex:1;justify-content:flex-end;gap:.25rem}
+  .dockTools button{padding:.34rem .42rem;font-size:.78rem}
+  #worldHud{flex:1 1 100%;order:3;height:auto}
+  .hudCards{grid-template-columns:1fr}
+  #worldHud .defenseCard .row.small{flex-wrap:wrap;white-space:normal;overflow:visible}
+  #bottom #hint{white-space:normal;order:0;flex-basis:auto}
+}

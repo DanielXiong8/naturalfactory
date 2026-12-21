@@ -18,6 +18,7 @@
     vsSide: null,
     lastVSTick: -1,
     log: [],
+    ability: null,
     toastT: null
   };
   window.NFUI = UI;
@@ -359,6 +360,8 @@
     UI.collected = false;
     $("hint").disabled = !!UI.trial;
     UI.vsRound = null;
+    UI.ability = null;
+    document.querySelectorAll("#abilityDock button").forEach(b => b.classList.remove("active"));
     setLayer("all");
     $("btnEvolve").disabled = UI.mode === "vs";
     $("btnEvolve").title = UI.mode === "vs" ? "在各自的行动窗口进化" : "打开物种 A 的进化树";
@@ -380,6 +383,30 @@
   layers.addEventListener("click", e => {
     if (e.target.dataset.layer) setLayer(e.target.dataset.layer);
   });
+  // 主动能力：点按钮进入瞄准模式，再点地图陆地地区释放（再点同按钮取消）
+  const abilityDock = $("abilityDock");
+  abilityDock.addEventListener("click", e => {
+    const btn = e.target.closest("button[data-ability]");
+    if (!btn || !UI.sim) return;
+    const key = btn.dataset.ability, def = NF.ABILITIES[key];
+    if (UI.sim.over) return toast("对局已结束");
+    if (UI.sim.abilityCd[key] > 0) return toast(def.name + " 冷却中（还剩 " + UI.sim.abilityCd[key] + " 天）");
+    if (UI.sim.epA < def.cost) return toast("EP 不足（需要 " + def.cost + "）");
+    UI.ability = UI.ability === key ? null : key;
+    document.querySelectorAll("#abilityDock button").forEach(b => b.classList.toggle("active", b.dataset.ability === UI.ability));
+    toast(UI.ability ? def.name + "：点击地图选择目标地区" : "已取消能力选择");
+  });
+  UI.useAbility = function (regionId) {
+    const key = UI.ability;
+    if (!key) return;
+    const def = NF.ABILITIES[key];
+    const result = NF.useAbility(UI.sim, key, regionId);
+    if (!result.ok) return toast(result.why);
+    UI.ability = null;
+    document.querySelectorAll("#abilityDock button").forEach(b => b.classList.remove("active"));
+    toast(def.name + " 已释放 · 花费 " + result.cost + " EP");
+    renderMap(); renderPanel();
+  };
 
   // 警戒等级只读稳定度。限时事件可并存，不覆盖当前等级。
   function level(value, collapsed = false) {
@@ -597,6 +624,7 @@
     filter.onchange();
   }
   $("btnNews").onclick = () => showNews();
+  $("btnTopNews").onclick = () => showNews();
   $("btnAreaNews").onclick = () => showNews(selected);
   const rows = NF.REGION_NAMES.map((name,id) => {
     const b = document.createElement("button");
@@ -653,6 +681,9 @@
     $("barS").style.width = Math.min(100, st.avgS * 100) + "%";
     $("barS").style.background = level(st.avgS)[1];
     $("labS").textContent = Math.round(st.avgS * 100) + "%";
+    $("labResearch").textContent = Math.round((sim.research || 0) * 100) + "%";
+    $("barResearch").style.width = Math.min(100, (sim.research || 0) * 100) + "%";
+    $("barResearch").style.background = sim.research >= 0.95 ? "var(--coral)" : sim.research >= 0.5 ? "var(--gold)" : "var(--blue)";
     for (const [key,v] of [["Col",st.colonA],["Comp",st.compA],["Cons",st.consA]]) {
       $("h"+key).textContent = $("lab"+key).textContent = fmt(v);
       $("bar"+key).style.width = Math.min(100,v/3*100)+"%";
@@ -701,6 +732,13 @@
       UI.lastTicker = ticker;
       $("tickerText").textContent = ticker || "选择起点 · 收集 EP · 进化三树 · 观察稳定度";
     }
+    document.querySelectorAll("#abilityDock button").forEach(btn => {
+      const key = btn.dataset.ability, def = NF.ABILITIES[key], cd = sim.abilityCd[key] || 0;
+      btn.disabled = sim.over || cd > 0 || sim.epA < def.cost;
+      btn.classList.toggle("active", UI.ability === key);
+      const sm = btn.querySelector("small");
+      if (sm) sm.textContent = cd > 0 ? "冷却 " + cd + " 天" : def.cost + " EP";
+    });
     $("hint").textContent = hintText(sim);
   }
 
@@ -710,6 +748,11 @@
     const rect = canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width * VIEW_W;
     const y = (e.clientY - rect.top) / rect.height * MAP_H;
+    if (UI.ability) {
+      const ax = Math.floor(x), ay = Math.floor(y - WORLD_Y);
+      if (ax < 0 || ax >= WORLD_W || ay < 0 || ay >= WORLD_H || mapRegion[ay * WORLD_W + ax] < 0) return toast("请点击陆地地区");
+      return UI.useAbility(mapRegion[ay * WORLD_W + ax]);
+    }
     // 数字中心最近的气泡优先。距离相同时，选择最后画出的那一个。
     let hit = null, nearest = 16;
     for (const b of sim.bubbles) {
@@ -1309,6 +1352,7 @@
       <p><b>进化：</b>在扩散/竞争/适应三棵树里花 EP；有前置、费用递增、可退化。扩散=定殖，竞争=压制 B，适应=抗稳定度/气候。</p>
       <p><b>稳定度：</b>竞争压力越大、资源越少，地区稳定度越高；>30% 限流、>55% 投放 B、>80% 清除 A，到 100% 地区崩溃。</p>
       <p><b>VS：</b>本地双人，每 40 天暂停，轮流进化、确认行动。气泡双方等值：点击金色气泡 A、B 各加等量 EP；双方也都有自动收入。</p>
+      <p><b>主动能力：</b>左侧三个能力花 EP 并有冷却：孢子爆发（目标区 A +0.18、扩散 ×1.5）、资源脉冲（资源再生 ×1.4）、抑制波（B −35%）；点按钮后点地图陆地释放。</p>
       <p><b>Agent：</b>用一句话改环境，先解析预览，确认后注入。</p>
       <div class="row"><button class="primary" onclick="closeModal()">明白了</button></div>
     `);
@@ -1402,6 +1446,7 @@
   if (q.get("selftest") === "perf") {
     // T19：1000 tick 长局稳定/性能留证（不改默认 MAX_TICKS=600，只给自测放宽）
     const sim = NF.createWorld({ mode: "single", startRegion: 5, distribution: "patch", seed: 7, maxTicks: 1000 });
+    sim.disableResearch = true;
     const t0 = performance.now();
     while (!sim.over && sim.tick < 1000) NF.tick(sim);
     const ms = performance.now() - t0;

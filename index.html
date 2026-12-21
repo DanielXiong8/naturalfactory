@@ -10,16 +10,14 @@
 <body>
 <main id="stage">
   <header id="top">
-    <div class="hudLeft">
-      <strong class="logo"><svg class="logoMark" viewBox="0 0 40 40" aria-hidden="true"><g fill="currentColor"><path d="M19 33Q1 32 2 15Q20 13 19 33M21 25Q18 5 38 4Q40 24 21 25"/><circle cx="27" cy="32" r="4"/></g></svg>自然工厂</strong>
-      <div class="epBadge" title="进化点 EP：点击地图金色气泡或等待自动收入">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3c0 4 10 5 10 9s-10 5-10 9M17 3c0 4-10 5-10 9s10 5 10 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <span>EP</span><b id="hEP">12</b>
-      </div>
+    <div class="newsBar">
+      <strong class="logo"><svg class="logoMark" viewBox="0 0 40 40" aria-hidden="true"><g fill="currentColor"><path d="M19 33Q1 32 2 15Q20 13 19 33M21 25Q18 5 38 4Q40 24 21 25"/><circle cx="27" cy="32" r="4"/></g></svg><span>自然工厂</span></strong>
+      <span class="newsTag">NEWS</span>
+      <div class="ticker" aria-live="off"><span id="tickerText">选择起点 · 收集 EP · 进化三树 · 观察稳定度</span></div>
+      <button class="newsMore" id="btnTopNews" title="全部记录" aria-label="全部记录">▾</button>
     </div>
-    <div class="ticker" aria-live="off"><span class="tickerTag">快讯</span><span id="tickerText">选择起点 · 收集 EP · 进化三树 · 观察稳定度</span></div>
     <div class="hudRight">
-      <span class="clock">第 <b id="hTick">0</b> / 600 天</span>
+      <span class="clock"><small>天数</small> 第 <b id="hTick">0</b> / 600 天</span>
       <button id="btnPause">暂停</button>
       <div class="group" aria-label="模拟速度">
         <button data-speed="1" class="spd active">1×</button>
@@ -31,6 +29,12 @@
   <div id="main">
     <div id="mapWrap">
       <canvas id="map" width="1920" height="1080" aria-label="世界地图：大陆与海洋中的 12 个地区，点击金色气泡收集 EP，点击陆地地区查看详情"></canvas>
+      <div id="abilityDock" aria-label="主动能力">
+        <span class="dockTitle">ACTIVE</span>
+        <button data-ability="burst" title="孢子爆发：目标地区 A 密度 +0.18，跨区扩散 ×1.5（30 天）"><span class="abIcon">孢</span><span class="abName">孢子爆发</span><small>4 EP</small></button>
+        <button data-ability="pulse" title="资源脉冲：目标地区资源再生 ×1.4（60 天）"><span class="abIcon">脉</span><span class="abName">资源脉冲</span><small>3 EP</small></button>
+        <button data-ability="suppress" title="抑制波：目标地区 B 生物量 −35%"><span class="abIcon">抑</span><span class="abName">抑制波</span><small>5 EP</small></button>
+      </div>
       <div class="mapHud">
         <div class="group" id="layers">
           <button data-layer="all" class="active" aria-pressed="true">综合</button>
@@ -43,27 +47,12 @@
       </div>
     </div>
     <aside id="panel">
-      <section class="speciesCard">
-        <div class="row"><h2>物种 A · 属性</h2><span id="score"></span></div>
-        <div class="traits">
-          <div>定殖力 <b id="labCol"></b><div class="bar"><i id="barCol"></i></div></div>
-          <div>竞争压力 <b id="labComp"></b><div class="bar"><i id="barComp"></i></div></div>
-          <div>资源消耗 <b id="labCons"></b><div class="bar"><i id="barCons"></i></div></div>
-        </div>
-        <span class="sr-only" aria-hidden="true"><b id="hCol"></b><b id="hComp"></b><b id="hCons"></b></span>
-      </section>
-      <section class="defenseCard">
-        <div class="row"><h2>生态稳定度</h2><span class="small">崩溃 <b id="hCollapsed"></b> / 12</span></div>
-        <div class="row"><span>平均稳定度 <b id="labS" class="gaugeVal"></b></span><span class="small">地区防御条</span></div>
-        <div class="bar threshold"><i id="barS"></i></div>
-        <div class="row small" title="各地区独立触发，同一反应不会反复触发"><span>各区</span><span class="blue">&gt;30% 限流</span><span class="gold">&gt;55% 投放 B</span><span class="coral">&gt;80% 清除</span><span class="coral">≥100% 崩溃</span></div>
-      </section>
-      <section>
+      <section class="regionCard">
         <div class="row"><h2>地区警戒</h2><span class="small" id="regionDetail"></span></div>
         <div id="regions"></div>
         <div id="regionEvent" class="small"></div>
       </section>
-      </aside>
+    </aside>
     <section id="log">
       <div class="row"><h2>生态事件</h2><button class="link" id="btnAreaNews" hidden></button><button class="link" id="btnNews">全部记录 ↗</button></div>
       <div id="news"></div>
@@ -71,8 +60,28 @@
     <div id="geoInfo" role="status"></div>
   </div>
   <footer id="bottom">
-    <button id="btnEvolve" class="primary bigAction"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 4.8v9.4l-8 4.8-8-4.8V7.3z" fill="currentColor" opacity=".22"/><path d="M12 2.5l8 4.8v9.4l-8 4.8-8-4.8V7.3zM12 7v10M8.2 9.4l7.6 5.2M15.8 9.4l-7.6 5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>进化树</button>
-    <button id="hint" title="打开本局指南" aria-haspopup="dialog"></button>
+    <button id="btnEvolve" class="primary bigAction diseaseBtn" title="打开进化树（DISEASE）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 4.8v9.4l-8 4.8-8-4.8V7.3z" fill="currentColor" opacity=".22"/><path d="M12 2.5l8 4.8v9.4l-8 4.8-8-4.8V7.3zM12 7v10M8.2 9.4l7.6 5.2M15.8 9.4l-7.6 5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg><span class="diseaseText"><small>DISEASE</small><b>进化树</b></span><span class="epBadge" title="进化点 EP：点击地图金色气泡或等待自动收入"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3c0 4 10 5 10 9s-10 5-10 9M17 3c0 4-10 5-10 9s10 5 10 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>EP</span><b id="hEP">12</b></span></button>
+    <div id="worldHud">
+      <div class="hudCards">
+        <section class="speciesCard">
+          <div class="row"><h2>物种 A · 属性</h2><span id="score"></span></div>
+          <div class="traits">
+            <div>定殖力 <b id="labCol"></b><div class="bar"><i id="barCol"></i></div></div>
+            <div>竞争压力 <b id="labComp"></b><div class="bar"><i id="barComp"></i></div></div>
+            <div>资源消耗 <b id="labCons"></b><div class="bar"><i id="barCons"></i></div></div>
+          </div>
+          <span class="sr-only" aria-hidden="true"><b id="hCol"></b><b id="hComp"></b><b id="hCons"></b></span>
+        </section>
+        <section class="defenseCard">
+          <div class="row"><h2>生态稳定度</h2><span class="small">崩溃 <b id="hCollapsed"></b> / 12</span></div>
+          <div class="row"><span>平均稳定度 <b id="labS" class="gaugeVal"></b></span><span class="small" title="各地区独立触发，同一反应不会反复触发">各区 <span class="blue">&gt;30% 限流</span> <span class="gold">&gt;55% 投放 B</span> <span class="coral">&gt;80% 清除</span> <span class="coral">≥100% 崩溃</span></span></div>
+          <div class="bar threshold"><i id="barS"></i></div>
+          <div class="row"><span>全球防御研究 <b id="labResearch">0%</b></span><span class="small" title="达到 100% 时全球全面抑制 A">25/50/75/95/100%</span></div>
+          <div class="bar" title="出现地区反应后推进；反应区越多、科研院校越多越快；A 的抗性可拖慢"><i id="barResearch"></i></div>
+        </section>
+      </div>
+      <button id="hint" title="打开本局指南" aria-haspopup="dialog"></button>
+    </div>
     <div class="dockTools">
       <button id="btnChart">曲线</button>
       <button id="btnAgent">环境 Agent</button>

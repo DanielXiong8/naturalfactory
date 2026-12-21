@@ -12,6 +12,14 @@
   NF.DROUGHT_REGEN = 0.45;
   // 开放港口时相邻地区间的跨区扩散权重（相对基准 1）
   NF.PORT_SPREAD = 1.6;
+  // 全球生态防御研究（解药 analog）速率：出现地区反应后逐步推进，快于/慢于取决于反应区数、科研院校与 A 的抗性
+  NF.RESEARCH_RATE = 0.00035;
+  // 主动能力（对齐 Plague Inc 的 ACTIVE ABILITIES：花 EP + 冷却，点地图选目标地区）
+  NF.ABILITIES = {
+    burst: { name: "孢子爆发", cost: 4, cooldown: 50, duration: 30, desc: "目标地区 A 密度 +0.18，跨区扩散 ×1.5（30 天）" },
+    pulse: { name: "资源脉冲", cost: 3, cooldown: 60, duration: 60, desc: "目标地区资源再生 ×1.4（60 天）" },
+    suppress: { name: "抑制波", cost: 5, cooldown: 70, duration: 0, desc: "目标地区 B 生物量 −35%" }
+  };
   NF.REGION_COLS = 4;
   NF.REGION_ROWS = 3;
   NF.REGIONS = NF.REGION_COLS * NF.REGION_ROWS;
@@ -160,6 +168,9 @@
       winner: null,
       endReason: null,
       bStartRevealed: (opts.mode || "single") !== "vs",
+      abilityCd: { burst: 0, pulse: 0, suppress: 0 },
+      research: 0,
+      researchMilestone: 0,
       over: false,
       speed: 1,
       paused: false,
@@ -229,6 +240,8 @@
         port: 0,
         airport: 0,
         lockdown: 0,
+        spore: 0,
+        pulse: 0,
         storm: 0,
         monsoon: 0,
         drought: 0,
@@ -347,6 +360,7 @@
     const tick = sim.tick;
     const G = NF.GRID;
 
+    for (const k in sim.abilityCd) if (sim.abilityCd[k] > 0) sim.abilityCd[k]--;
     // 事件计时
     for (const reg of sim.regions) {
       if (reg.closed > 0) {
@@ -354,6 +368,8 @@
         if (reg.closed === 0) NF.pushNews(sim, "【港口】" + reg.name + " 的 " + reg.portName + " 解除限流重新开放 → 与邻区的跨区扩散恢复。", [reg.id], "port");
       }
       if (reg.port > 0) reg.port--;
+      if (reg.spore > 0) reg.spore--;
+      if (reg.pulse > 0) reg.pulse--;
       if (reg.airport > 0) reg.airport--;
       if (reg.lockdown > 0) reg.lockdown--;
       if (reg.storm > 0) reg.storm--;
@@ -367,7 +383,7 @@
     // 资源再生 + 消耗
     for (let i = 0; i < NF.CELLS; i++) {
       const reg = sim.regions[sim.regionId[i]];
-      const regen = 0.0022 * (reg.drought > 0 ? NF.DROUGHT_REGEN : 1) * (reg.monsoon > 0 ? 1.25 : 1);
+      const regen = 0.0022 * (reg.drought > 0 ? NF.DROUGHT_REGEN : 1) * (reg.monsoon > 0 ? 1.25 : 1) * (reg.pulse > 0 ? 1.4 : 1);
       let r = sim.R[i];
       r += regen * r * (1 - r) + 0.00015 * (1 - r);
       r -= 0.00045 * (sim.A[i] * sim.statsA.cons + sim.B[i] * sim.statsB.cons);
@@ -397,6 +413,7 @@
               const portReg = ra.port > 0 ? ra : rb;
               w = portReg.traits.wealth === "富裕" ? 1.8 : (NF.PORT_SPREAD || 1.6);
             }
+            if ((ra.spore > 0 || rb.spore > 0) && !ra.closed && !rb.closed) w *= 1.5;
           }
           sr += sim.R[j] * w; sa += sim.A[j] * w; sb += sim.B[j] * w; sw += w;
         }
@@ -550,10 +567,31 @@
       if (sim.history.length > 240) sim.history.shift();
     }
 
+    // 全球生态防御研究（解药 analog）：任一地区进入反应阶段后开始推进；高抗性可拖慢
+    let researchDone = false;
+    if (!sim.disableResearch) {
+      let reacting = 0, hubs = 0;
+      for (const reg of sim.regions) if (reg.reactStage > 0 || reg.collapsed) { reacting++; if (reg.traits.research) hubs++; }
+      if (reacting > 0 && sim.research < 1) {
+        const slow = (1 - Math.min(0.6, sim.statsA.stabilityResist || 0) * 0.6) * (1 - Math.min(0.25, (sim.statsA.resist || 0) * 0.15));
+        sim.research = Math.min(1, sim.research + NF.RESEARCH_RATE * (1 + reacting * 0.8 + hubs * 0.25) * slow);
+        for (const m of [0.25, 0.5, 0.75, 0.95]) {
+          if (sim.research >= m && sim.researchMilestone < m) {
+            sim.researchMilestone = m;
+            NF.pushNews(sim, "【研究】全球生态防御研究达 " + Math.round(m * 100) + "% → 各国加快防御研究，A 将受到更强抑制。");
+          }
+        }
+        if (sim.research >= 1) researchDone = true;
+      }
+    }
+
     // 胜负
     const tot = NF.total(sim);
     const collapsed = sim.regions.filter(r => r.collapsed).length;
-    if (tot.b < sim.totalB0 * 0.04 && tot.a > sim.totalA0 * 0.5) {
+    if (researchDone) {
+      sim.over = true; sim.winner = "B"; sim.endReason = "research";
+      NF.pushNews(sim, "【研究】全球生态防御研究 100% 完成 → 各国实施全面生态抑制，B 胜。");
+    } else if (tot.b < sim.totalB0 * 0.04 && tot.a > sim.totalA0 * 0.5) {
       sim.over = true; sim.winner = "A";
       sim.endReason = "suppression";
       NF.pushNews(sim, "【胜利】B 低于初始量的 4%，A 仍高于初始量的 50%。");
@@ -741,6 +779,34 @@
       reg.coop = Math.max(reg.coop || 0, duration);
     }
     NF.pushNews(sim, "【合作】在 " + regionIds.map(i => sim.regions[i].name).join("、") + " 共享资源 " + duration + " 天 → 两物种增长率 +10%。", regionIds);
+  };
+
+  NF.useAbility = function (sim, key, regionId) {
+    const def = NF.ABILITIES[key];
+    if (!def) return { ok: false, why: "未知能力" };
+    if (!sim || sim.over) return { ok: false, why: "对局已结束" };
+    if (sim.abilityCd[key] > 0) return { ok: false, why: "冷却中（还剩 " + sim.abilityCd[key] + " 天）" };
+    if (sim.epA < def.cost) return { ok: false, why: "EP 不足（需要 " + def.cost + "）" };
+    if (regionId == null || regionId < 0 || regionId >= NF.REGIONS) return { ok: false, why: "请选择目标地区" };
+    sim.epA -= def.cost;
+    sim.abilityCd[key] = def.cooldown;
+    const reg = sim.regions[regionId];
+    if (key === "burst") {
+      let added = 0;
+      for (const i of NF.regionCells(regionId)) {
+        if (sim.A[i] < 1) { sim.A[i] = NF.clamp(sim.A[i] + 0.18, 0, 1); added++; }
+      }
+      reg.spore = Math.max(reg.spore || 0, def.duration);
+      NF.pushNews(sim, "【能力】孢子爆发 × " + reg.name + " → " + added + " 格 A 密度 +0.18，跨区扩散 ×1.5，持续 " + def.duration + " 天。", [regionId], "port");
+    } else if (key === "pulse") {
+      reg.pulse = Math.max(reg.pulse || 0, def.duration);
+      NF.pushNews(sim, "【能力】资源脉冲 × " + reg.name + " → 当地资源再生 ×1.4，持续 " + def.duration + " 天。", [regionId], "port");
+    } else {
+      let lost = 0;
+      for (const i of NF.regionCells(regionId)) { lost += sim.B[i] * 0.35; sim.B[i] *= 0.65; }
+      NF.pushNews(sim, "【能力】抑制波 × " + reg.name + " → 当地 B 生物量 −35%（约 −" + lost.toFixed(1) + "）。", [regionId], "cull");
+    }
+    return { ok: true, cost: def.cost };
   };
 
   // T18 实验 1 数据口径：不操作 A 的基线局（600 tick），返回验证实验设计 §7 CSV 所需的全部指标。
