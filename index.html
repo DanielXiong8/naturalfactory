@@ -89,18 +89,86 @@
     </div>
   </footer>
   <div id="start">
-    <div class="eyebrow"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><g fill="currentColor"><path d="M19 33Q1 32 2 15Q20 13 19 33M21 25Q18 5 38 4Q40 24 21 25"/><circle cx="27" cy="32" r="4"/></g></svg>空间生态实验室</div>
+    <div id="startBg" aria-hidden="true"><svg viewBox="0 0 1280 900" preserveAspectRatio="xMidYMid slice" role="presentation">
+      <defs>
+        <radialGradient id="sbg" cx="41%" cy="50%" r="72%"><stop offset="0" stop-color="#7d1c17"/><stop offset=".42" stop-color="#350b0e"/><stop offset="1" stop-color="#0d0406"/></radialGradient>
+        <radialGradient id="sglow"><stop offset="0" stop-color="#ff5a4a" stop-opacity=".55"/><stop offset=".55" stop-color="#c0261f" stop-opacity=".2"/><stop offset="1" stop-color="#ff5a4a" stop-opacity="0"/></radialGradient>
+        <radialGradient id="scell" cx="35%" cy="30%" r="78%"><stop offset="0" stop-color="#ffe1bd"/><stop offset=".3" stop-color="#ff8568"/><stop offset=".72" stop-color="#cf3025"/><stop offset="1" stop-color="#610e0d"/></radialGradient>
+        <linearGradient id="svgline" x1="0" x2="1"><stop offset="0" stop-color="#ffb15e"/><stop offset="1" stop-color="#ff5749"/></linearGradient>
+        <pattern id="shex" width="54" height="93.5" patternUnits="userSpaceOnUse"><path d="M27 0L54 15.6V46.8L27 62.4L0 46.8V15.6ZM27 62.4V93.5" fill="none" stroke="#ff7564" stroke-opacity=".11" stroke-width="1.1"/></pattern>
+        <filter id="sblur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="26"/></filter>
+        <filter id="ssoft" x="-120%" y="-120%" width="340%" height="340%"><feGaussianBlur stdDeviation="8"/></filter>
+      </defs>
+      <rect width="1280" height="900" fill="url(#sbg)"/>
+      <ellipse cx="900" cy="820" rx="520" ry="300" fill="#b35a18" opacity=".22" filter="url(#sblur)"/>
+      <ellipse cx="300" cy="120" rx="420" ry="240" fill="#5c1b6e" opacity=".18" filter="url(#sblur)"/>
+      <rect width="1280" height="900" fill="url(#shex)"/>
+      <g fill="none" stroke="#ff8672" stroke-opacity=".25">
+        <circle cx="530" cy="470" r="245" stroke-width="1.4" stroke-dasharray="4 10"/>
+        <circle cx="530" cy="470" r="308" stroke-width="1.2"/>
+        <circle cx="530" cy="470" r="372" stroke-width="1" stroke-dasharray="2 14"/>
+        <path d="M80 470H250M810 470H980M530 55V200M530 740V845" stroke-width="1.2"/>
+      </g>
+      <ellipse cx="530" cy="470" rx="260" ry="260" fill="url(#sglow)"/>
+      <g transform="translate(530 470)">
+        <circle r="140" fill="#4a0d0c" opacity=".85" filter="url(#ssoft)"/>
+        <line x1="152.0" y1="0.0" x2="196.0" y2="0.0" stroke="#ff8a70" stroke-width="5" stroke-linecap="round"/><circle cx="196.0" cy="0.0" r="6" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="154.0" y1="35.2" x2="175.5" y2="40.1" stroke="#ff8a70" stroke-width="3" stroke-linecap="round"/><circle cx="175.5" cy="40.1" r="4" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="136.9" y1="66.0" x2="176.6" y2="85.0" stroke="#ff8a70" stroke-width="5" stroke-linecap="round"/><circle cx="176.6" cy="85.0" r="6" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="123.5" y1="98.5" x2="140.7" y2="112.2" stroke="#ff8a70" stroke-width="3" stroke-linecap="round"/><circle cx="140.7" cy="112.2" r="4" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="94.8" y1="118.8" x2="122.2" y2="153.2" stroke="#ff8a70" stroke-width="5" stroke-linecap="round"/><circle cx="122.2" cy="153.2" r="6" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="68.6" y1="142.4" x2="78.1" y2="162.2" stroke="#ff8a70" stroke-width="3" stroke-linecap="round"/><circle cx="78.1" cy="162.2" r="4" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="33.8" y1="148.2" x2="43.6" y2="191.1" stroke="#ff8a70" stroke-width="5" stroke-linecap="round"/><circle cx="43.6" cy="191.1" r="6" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="0.0" y1="158.0" x2="0.0" y2="180.0" stroke="#ff8a70" stroke-width="3" stroke-linecap="round"/><circle cx="0.0" cy="180.0" r="4" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="-33.8" y1="148.2" x2="-43.6" y2="191.1" stroke="#ff8a70" stroke-width="5" stroke-linecap="round"/><circle cx="-43.6" cy="191.1" r="6" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="-68.6" y1="142.4" x2="-78.1" y2="162.2" stroke="#ff8a70" stroke-width="3" stroke-linecap="round"/><circle cx="-78.1" cy="162.2" r="4" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="-94.8" y1="118.8" x2="-122.2" y2="153.2" stroke="#ff8a70" stroke-width="5" stroke-linecap="round"/><circle cx="-122.2" cy="153.2" r="6" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="-123.5" y1="98.5" x2="-140.7" y2="112.2" stroke="#ff8a70" stroke-width="3" stroke-linecap="round"/><circle cx="-140.7" cy="112.2" r="4" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="-136.9" y1="66.0" x2="-176.6" y2="85.0" stroke="#ff8a70" stroke-width="5" stroke-linecap="round"/><circle cx="-176.6" cy="85.0" r="6" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="-154.0" y1="35.2" x2="-175.5" y2="40.1" stroke="#ff8a70" stroke-width="3" stroke-linecap="round"/><circle cx="-175.5" cy="40.1" r="4" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="-152.0" y1="0.0" x2="-196.0" y2="0.0" stroke="#ff8a70" stroke-width="5" stroke-linecap="round"/><circle cx="-196.0" cy="0.0" r="6" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="-154.0" y1="-35.2" x2="-175.5" y2="-40.1" stroke="#ff8a70" stroke-width="3" stroke-linecap="round"/><circle cx="-175.5" cy="-40.1" r="4" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="-136.9" y1="-66.0" x2="-176.6" y2="-85.0" stroke="#ff8a70" stroke-width="5" stroke-linecap="round"/><circle cx="-176.6" cy="-85.0" r="6" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="-123.5" y1="-98.5" x2="-140.7" y2="-112.2" stroke="#ff8a70" stroke-width="3" stroke-linecap="round"/><circle cx="-140.7" cy="-112.2" r="4" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="-94.8" y1="-118.8" x2="-122.2" y2="-153.2" stroke="#ff8a70" stroke-width="5" stroke-linecap="round"/><circle cx="-122.2" cy="-153.2" r="6" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="-68.6" y1="-142.4" x2="-78.1" y2="-162.2" stroke="#ff8a70" stroke-width="3" stroke-linecap="round"/><circle cx="-78.1" cy="-162.2" r="4" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="-33.8" y1="-148.2" x2="-43.6" y2="-191.1" stroke="#ff8a70" stroke-width="5" stroke-linecap="round"/><circle cx="-43.6" cy="-191.1" r="6" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="-0.0" y1="-158.0" x2="-0.0" y2="-180.0" stroke="#ff8a70" stroke-width="3" stroke-linecap="round"/><circle cx="-0.0" cy="-180.0" r="4" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="33.8" y1="-148.2" x2="43.6" y2="-191.1" stroke="#ff8a70" stroke-width="5" stroke-linecap="round"/><circle cx="43.6" cy="-191.1" r="6" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="68.6" y1="-142.4" x2="78.1" y2="-162.2" stroke="#ff8a70" stroke-width="3" stroke-linecap="round"/><circle cx="78.1" cy="-162.2" r="4" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="94.8" y1="-118.8" x2="122.2" y2="-153.2" stroke="#ff8a70" stroke-width="5" stroke-linecap="round"/><circle cx="122.2" cy="-153.2" r="6" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="123.5" y1="-98.5" x2="140.7" y2="-112.2" stroke="#ff8a70" stroke-width="3" stroke-linecap="round"/><circle cx="140.7" cy="-112.2" r="4" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="136.9" y1="-66.0" x2="176.6" y2="-85.0" stroke="#ff8a70" stroke-width="5" stroke-linecap="round"/><circle cx="176.6" cy="-85.0" r="6" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/><line x1="154.0" y1="-35.2" x2="175.5" y2="-40.1" stroke="#ff8a70" stroke-width="3" stroke-linecap="round"/><circle cx="175.5" cy="-40.1" r="4" fill="#ff6a55" stroke="#ffc0a8" stroke-width="1.2"/>
+        <circle r="146" fill="url(#scell)" stroke="#ffc2a4" stroke-width="2.4"/>
+        <circle r="116" fill="none" stroke="#ffd5b8" stroke-opacity=".45" stroke-width="2"/>
+        <path d="M0-118L102-59V59L0 118L-102 59V-59Z" fill="none" stroke="#ffe0b0" stroke-opacity=".6" stroke-width="2"/>
+        <circle r="46" fill="#5c0d0d" fill-opacity=".72" stroke="#ffbf8f" stroke-width="2"/>
+        <g stroke="#ffbe89" stroke-width="3.2" stroke-linecap="round" opacity=".9">
+          <path d="M0-36L-27-10L-18 26M0-36L30-12L14 24M-27-10L30-12M-18 26H14"/>
+        </g>
+        <circle cx="90.2" cy="18.3" r="4" fill="#ffd9a3" fill-opacity=".75"/><circle cx="56.4" cy="38.0" r="3" fill="#ffd9a3" fill-opacity=".75"/><circle cx="50.8" cy="76.7" r="4" fill="#ffd9a3" fill-opacity=".75"/><circle cx="13.0" cy="66.7" r="3" fill="#ffd9a3" fill-opacity=".75"/><circle cx="-18.3" cy="90.2" r="4" fill="#ffd9a3" fill-opacity=".75"/><circle cx="-38.0" cy="56.4" r="3" fill="#ffd9a3" fill-opacity=".75"/><circle cx="-76.7" cy="50.8" r="4" fill="#ffd9a3" fill-opacity=".75"/><circle cx="-66.7" cy="13.0" r="3" fill="#ffd9a3" fill-opacity=".75"/><circle cx="-90.2" cy="-18.3" r="4" fill="#ffd9a3" fill-opacity=".75"/><circle cx="-56.4" cy="-38.0" r="3" fill="#ffd9a3" fill-opacity=".75"/><circle cx="-50.8" cy="-76.7" r="4" fill="#ffd9a3" fill-opacity=".75"/><circle cx="-13.0" cy="-66.7" r="3" fill="#ffd9a3" fill-opacity=".75"/><circle cx="18.3" cy="-90.2" r="4" fill="#ffd9a3" fill-opacity=".75"/><circle cx="38.0" cy="-56.4" r="3" fill="#ffd9a3" fill-opacity=".75"/><circle cx="76.7" cy="-50.8" r="4" fill="#ffd9a3" fill-opacity=".75"/><circle cx="66.7" cy="-13.0" r="3" fill="#ffd9a3" fill-opacity=".75"/>
+      </g>
+      <g fill="none" stroke="url(#svgline)" stroke-width="2" opacity=".55">
+        <path d="M845 150C1010 105 1135 205 1185 365S1150 700 985 790"/>
+        <path d="M890 190C1020 165 1100 250 1135 380S1110 650 985 730" stroke-dasharray="7 8"/>
+        <path d="M175 690C265 755 390 785 520 780"/>
+      </g>
+      <g fill="#ffb469" opacity=".8">
+        <circle cx="215" cy="265" r="4"/><circle cx="325" cy="195" r="2.4"/><circle cx="865" cy="300" r="3"/><circle cx="940" cy="520" r="2.4"/><circle cx="735" cy="705" r="3.4"/><circle cx="300" cy="735" r="3"/><circle cx="775" cy="170" r="2.2"/>
+      </g>
+      <text x="892" y="455" fill="#ffb29d" fill-opacity=".5" font-family="Consolas,monospace" font-size="19" letter-spacing="4">A / 01</text>
+      <text x="118" y="780" fill="#ffcf8a" fill-opacity=".5" font-family="Consolas,monospace" font-size="19" letter-spacing="4">B / 02</text>
+      <rect width="1280" height="900" fill="url(#svig)"/>
+      <defs><radialGradient id="svig" cx="50%" cy="48%" r="72%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></radialGradient></defs>
+    </svg></div>
+    <div class="startBanner">
+      <svg class="sbLeaf" viewBox="0 0 40 40" aria-hidden="true"><g fill="currentColor"><path d="M19 33Q1 32 2 15Q20 13 19 33M21 25Q18 5 38 4Q40 24 21 25"/><circle cx="27" cy="32" r="4"/></g></svg>
+      <div class="sbTitle"><h1>自然工厂</h1><small>NATURAL FACTORY &nbsp;//&nbsp; SPATIAL ECOLOGY</small></div>
+      <span class="sbTag">EVOLVED</span>
+    </div>
+    <div class="eyebrow"><span class="ebDot"></span>空间生态实验室 &nbsp;/&nbsp; 2026 秋 &nbsp;/&nbsp; 01</div>
     <div class="intro">
-      <div class="kicker">SPATIAL ECOLOGY &nbsp; / &nbsp; 01</div>
-      <h1>自然工厂</h1>
-      <p>一片栖息地，两个物种。<br>选择定殖的起点，观察谁能留下。</p>
-      <div class="menu">
-        <button class="primary" id="btnSingle">单人游戏 <span>→</span></button>
-        <button id="btnVS">双人 VS <small>本地轮流</small></button>
-        <button class="link" id="btnHelp">玩法说明 <span>↗</span></button>
+      <div class="kicker">SPATIAL ECOLOGY &nbsp;/&nbsp; A vs B</div>
+      <p class="startLead">一片栖息地，两个物种。<br><b>选择定殖的起点，观察谁能留下。</b></p>
+      <div class="startLegend">
+        <span><i class="dotA"></i>物种 A · 定殖者</span>
+        <span><i class="dotB"></i>物种 B · 竞争者</span>
+        <span><i class="dotR"></i>资源 · 环境 · 稳定度</span>
       </div>
     </div>
-    <div class="foot">现代生物学导论 &nbsp; · &nbsp; 熊耀东 / 董筱舒 / 张乃哲</div>
+    <div class="menu">
+      <button class="primary" id="btnSingle">
+        <span class="mIcon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="4.2" fill="currentColor"/></svg></span>
+        <span class="mText"><b>单人游戏</b><small>标准生态竞争 · 收集 EP · 对抗全球防御研究</small></span>
+        <span class="mKey">01 <em>→</em></span>
+      </button>
+      <button id="btnVS">
+        <span class="mIcon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="10" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="16" cy="14" r="4.2" fill="currentColor"/><path d="M12 2v20" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 3"/></svg></span>
+        <span class="mText"><b>双人 VS</b><small>本地轮流 · 隐藏起点 · 共享同一片世界</small></span>
+        <span class="mKey">02 <em>→</em></span>
+      </button>
+      <button id="btnHelp">
+        <span class="mIcon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.3 9.1a2.8 2.8 0 1 1 4.1 2.5c-1 .5-1.4 1.1-1.4 2.3M12 17.2h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+        <span class="mText"><b>玩法说明</b><small>规则、进化树与 Agent 事件速览</small></span>
+        <span class="mKey">03 <em>↗</em></span>
+      </button>
+    </div>
+    <div class="foot"><span>现代生物学导论 &nbsp;·&nbsp; 空间生态模拟</span><span class="footNames">熊耀东 / 董筱舒 / 张乃哲</span></div>
+    <div class="startVer">BUILD 2026.12 &nbsp;·&nbsp; A/B COMPETITION</div>
   </div>
   <dialog id="overlay" aria-labelledby="modalHeading"><div id="modal"></div></dialog>
   <div id="toast" role="status"></div>

@@ -517,3 +517,68 @@ dialog.evolve .treeHint{margin:.15rem 0 .6rem;padding:.42rem .72rem;min-height:2
   #worldHud .defenseCard .row.small{flex-wrap:wrap;white-space:normal;overflow:visible}
   #bottom #hint{white-space:normal;order:0;flex-basis:auto}
 }
+
+/* ---------- Plague Inc title screen alignment (2026-12-21) ---------- */
+#start{position:absolute;inset:0;z-index:10;display:block;padding:0;overflow:hidden;background:#16070a;color:#ffe9e0}
+#start::before{content:"";position:absolute;inset:.55rem;border:1px solid #ff7c6830;pointer-events:none;z-index:1}
+#start::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:repeating-linear-gradient(0deg,#00000014 0 1px,transparent 1px 3px)}
+#startBg{position:absolute;inset:0;z-index:0}
+#startBg svg{display:block;width:100%;height:100%}
+.startBanner{position:absolute;top:1.45rem;left:50%;transform:translateX(-50%);z-index:3;display:flex;align-items:center;justify-content:center;gap:.85rem;min-width:26rem;padding:.5rem 2.2rem .5rem 1.4rem;background:linear-gradient(180deg,#ae2820,#61100e);border:1px solid #ff917b;clip-path:polygon(.9rem 0,calc(100% - .9rem) 0,100% 50%,calc(100% - .9rem) 100%,.9rem 100%,0 50%);box-shadow:0 .35rem 1.4rem #00000099,inset 0 1px #ffffff40}
+.sbLeaf{width:2.2rem;height:2.2rem;color:#ffe0b6;flex:none;filter:drop-shadow(0 0 .4rem #ffb46a88)}
+.sbTitle{display:flex;flex-direction:column;align-items:center;line-height:1.05}
+.sbTitle h1{margin:0;font-size:2.55rem;line-height:1.05;letter-spacing:.22rem;color:#fff;font-weight:900;text-shadow:0 .08rem 0 #4a0b0a,0 0 1.1rem #ff6a5588}
+.sbTitle small{font:700 .58rem Consolas,monospace;letter-spacing:.18rem;color:#ffd4b8;margin-top:.26rem;white-space:nowrap}
+.sbTag{flex:none;font:800 .6rem Consolas,monospace;letter-spacing:.12rem;color:#3a0c0b;background:linear-gradient(180deg,#ffe0a8,#eeb05c);padding:.12rem .4rem;border-radius:.14rem;box-shadow:0 .08rem .3rem #00000055}
+#start .eyebrow{position:absolute;top:1.35rem;left:2.2rem;z-index:3;display:flex;align-items:center;gap:.45rem;font-size:.72rem;letter-spacing:.1rem;color:#d6a097}
+.ebDot{width:.42rem;height:.42rem;border-radius:50%;background:#ff6a55;box-shadow:0 0 .5rem #ff6a55}
+.intro{position:absolute;left:2.5rem;top:31.6rem;z-index:3;max-width:24rem;padding:.3rem 0 .3rem .85rem;border-left:.2rem solid #ff6a55;background:linear-gradient(90deg,#16070acc,#16070a00)}
+.intro .kicker{font:700 .68rem Consolas,monospace;letter-spacing:.16rem;color:#ffb46a}
+.startLead{margin:.35rem 0 .5rem;font-size:1.08rem;line-height:1.7;color:#e8c6be}
+.startLead b{color:#fff8f2;font-weight:700}
+.startLegend{display:flex;flex-wrap:wrap;gap:.25rem .85rem;font-size:.72rem;color:#d1a298}
+.startLegend span{display:inline-flex;align-items:center;gap:.3rem}
+.startLegend i{display:inline-block;width:.5rem;height:.5rem;border-radius:50%}
+.dotA{background:#79edc3;box-shadow:0 0 .35rem #79edc3}
+.dotB{background:#ff7b62;box-shadow:0 0 .35rem #ff7b62}
+.dotR{background:#ffcf65;box-shadow:0 0 .35rem #ffcf65}
+#start .menu{position:absolute;right:2.4rem;top:14.2rem;z-index:4;display:flex;flex-direction:column;gap:.68rem;width:22rem;margin:0}
+#start .menu button{display:flex;align-items:center;gap:.72rem;min-height:4.25rem;padding:.55rem .8rem;text-align:left;white-space:normal;color:#f7e3dd;background:linear-gradient(135deg,#1f0c10ee,#0d0608ea);border:1px solid #6d2a28;border-left:.22rem solid #ff6a55;border-radius:0;clip-path:polygon(0 0,calc(100% - .75rem) 0,100% .75rem,100% 100%,.45rem 100%,0 calc(100% - .45rem));box-shadow:0 .25rem .9rem #00000088;transition:transform .14s,background .14s,border-color .14s,box-shadow .14s}
+#start .menu button:hover:not(:disabled){background:linear-gradient(135deg,#3a1518f2,#1b090cee);border-color:#ff927c;transform:translateX(-.22rem);box-shadow:0 .3rem 1.2rem #000000aa,0 0 .9rem #ff5a4a33}
+#start .menu button.primary{background:linear-gradient(135deg,#ad2a22,#6b1412);border-color:#ff9c86;border-left-color:#ffd7a0}
+#start .menu button.primary:hover:not(:disabled){background:linear-gradient(135deg,#c7372d,#821a17);border-color:#ffc0a8}
+#start .menu .mIcon{width:3rem;height:3rem;flex:none;display:flex;align-items:center;justify-content:center;color:#ffb29a;background:radial-gradient(circle at 38% 32%,#4a171b,#1b080c);border:1px solid #c44a3f;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%)}
+#start .menu .primary .mIcon{color:#ffe2b4;background:radial-gradient(circle at 38% 32%,#6a201b,#290a0c);border-color:#ffd0a8}
+#start .menu .mIcon svg{width:1.65rem;height:1.65rem}
+#start .menu .mText{flex:1;min-width:0;display:flex;flex-direction:column;gap:.14rem}
+#start .menu .mText b{font-size:1.15rem;letter-spacing:.06rem;color:#fff;font-weight:800;line-height:1.15}
+#start .menu .mText small{font-size:.72rem;font-weight:400;color:#d3aaa2;line-height:1.35;white-space:normal}
+#start .menu .mKey{flex:none;display:flex;align-items:center;gap:.22rem;font:700 .68rem Consolas,monospace;color:#ff9a82;letter-spacing:.04rem}
+#start .menu .mKey em{font-style:normal;font-size:1rem;color:#ffd39a}
+#start .foot{position:absolute;left:2.4rem;right:2.4rem;bottom:1.05rem;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:.6rem;font-size:.74rem;color:#c99187;border-top:1px solid #7a2c2a66;padding-top:.5rem;letter-spacing:.03rem}
+#start .footNames{color:#e8b7ab}
+.startVer{position:absolute;right:2.45rem;bottom:3.2rem;z-index:3;font:700 .58rem Consolas,monospace;letter-spacing:.12rem;color:#b8766c}
+
+@media (max-width:730px) and (orientation:portrait){
+  #start{position:fixed;display:flex;flex-direction:column;padding:4.5rem 1rem 1rem;overflow:auto;background:#16070a}
+  #start::before{inset:.35rem}
+  #startBg{position:absolute;inset:0;opacity:.62}
+  .startBanner{position:absolute;top:1.1rem;left:50%;transform:translateX(-50%);width:calc(100% - 1.7rem);min-width:0;padding:.42rem .8rem;gap:.5rem}
+  .sbLeaf{width:1.5rem;height:1.5rem}
+  .sbTitle h1{font-size:1.75rem;letter-spacing:.12rem}
+  .sbTitle small{font-size:.44rem;letter-spacing:.09rem}
+  .sbTag{font-size:.48rem;padding:.1rem .25rem}
+  #start .eyebrow{display:none}
+  .intro{position:relative;left:auto;top:auto;max-width:none;margin-top:15rem;padding:.2rem 0 .2rem .65rem}
+  .startLead{font-size:.98rem;line-height:1.65;margin:.25rem 0 .4rem}
+  .startLegend{font-size:.68rem;gap:.2rem .65rem}
+  #start .menu{position:relative;right:auto;top:auto;width:100%;margin-top:1.1rem;gap:.55rem}
+  #start .menu button{min-height:3.7rem;padding:.45rem .55rem;gap:.55rem}
+  #start .menu .mIcon{width:2.45rem;height:2.45rem}
+  #start .menu .mIcon svg{width:1.35rem;height:1.35rem}
+  #start .menu .mText b{font-size:1.02rem}
+  #start .menu .mText small{font-size:.66rem}
+  #start .menu .mKey{font-size:.6rem}
+  #start .foot{position:relative;left:auto;right:auto;bottom:auto;margin-top:1.1rem;flex-direction:column;align-items:flex-start;gap:.22rem;font-size:.68rem}
+  .startVer{display:none}
+}
