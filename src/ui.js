@@ -102,7 +102,7 @@
         <label for="seedSet">批量种子</label>
         <select id="seedSet">
           <option value="1">实验 1 · 1 至 20</option>
-          <option value="97">课堂演示 · 97 × 1 至 20</option>
+          <option value="97">课堂演示 · 种子 97 依次取 1 到 20</option>
         </select>
         <button onclick="NFUI.batchSetup()">批量 20 seeds</button>
       </div>`}
@@ -592,7 +592,7 @@
   function newsRows(list) {
     return list.map(n => {
       const tag = n.text.match(/^【([^】]+)】/);
-      return `<div class="newsRow ${n.reaction}"><b>t${n.tick}</b>
+      return `<div class="newsRow ${n.reaction}"><b>第 ${n.tick} 天</b>
         <span>${tag ? `<em>${escapeText(tag[1])}</em>` : ""}${escapeText(n.text.slice(tag ? tag[0].length : 0))}</span></div>`;
     }).join("");
   }
@@ -727,7 +727,7 @@
       $("news").scrollTop = 0;
     }
     const latest = UI.log && UI.log[0];
-    const ticker = latest ? "t" + latest.tick + " · " + latest.text : "";
+    const ticker = latest ? "第 " + latest.tick + " 天 · " + latest.text.replace(/^【[^】]+】/, "") : "";
     if (UI.lastTicker !== ticker) {
       UI.lastTicker = ticker;
       $("tickerText").textContent = ticker || "选择起点 · 收集 EP · 进化三树 · 观察稳定度";
@@ -820,9 +820,9 @@
       const action = owned ? (check.ok ? "退化返还 " + refund + " EP" : check.why)
         : cost + " EP" + (check.ok ? "" : " · " + (n.req && !set.has(n.req) ? check.why : "还差 " + (cost-evoEP(side)) + " EP"));
       const next = tree.nodes.find(child => child.req === n.id);
-      const path = [n.req && NF.NODE_BY_ID[n.req].name,n.name,next?.name].filter(Boolean).join(" → ");
+      const path = [n.req && NF.NODE_BY_ID[n.req].name,n.name,next?.name].filter(Boolean).join("、");
       const detail = owned ? (check.ok ? "退化后余额 " + (evoEP(side)+refund) + " EP" : "请先退化「"+next.name+"」")
-        : "基础 " + n.cost + " + 已进化 " + set.size + " = " + cost + " EP";
+        : "基础费用 " + n.cost + " EP，加上已进化的 " + set.size + " 个节点，共需 " + cost + " EP";
       return `<button id="node-${n.id}" class="node ${owned ? "evolved" : check.ok ? "ready" : "locked"}" aria-describedby="tip-${n.id}" aria-disabled="${!check.ok}" onclick="NFUI.evoClick('${n.id}')">
         <span class="n"><i class="tierHex" aria-hidden="true">${n.tier}</i>${n.name}<small>${state}</small></span>
         <span class="d">${n.desc}</span><span class="c">${action}</span>
@@ -886,25 +886,25 @@
     const points = n => +(n*100).toFixed(2);
     const pct = n => points(n) + "%";
     const effects = {
-      drought: () => "资源再生系数固定为 ×" + NF.DROUGHT_REGEN,
-      port: () => "相邻地区间的跨区扩散 ×" + NF.PORT_SPREAD + "，A/B 传播加快",
-      close_port: () => "港口停运：与相邻地区的跨区扩散中断",
-      storm: () => "当地 A/B 定殖增长率 ×0.75",
-      monsoon: () => "当地资源再生 ×1.25，湿润期促进 A/B 生长",
-      airport: () => "与全球其他地区通航：A/B 每日跨洲扩散（富裕地区 0.22% / 其他 0.16%）",
-      close_airport: () => "关闭机场，停止该地区空运航线",
-      lockdown: () => "当地 A/B 增长率 ×0.70（城市）/ ×0.80（乡村），跨区扩散中断",
-      close_corridor: () => "暂停跨区扩散，区内仍可扩散",
-      introduce_B: () => "随机选格，物种 B 的密度增加 " + fmt(ev.amount) + "，上限为 1",
-      protect: () => "稳定度增加 " + points(ev.stability) + " 个百分点，启动保护",
-      cull: () => "基础清除 " + pct(ev.fraction) + "，计入抗性后减少 " +
+      drought: () => "资源再生速度固定降至原来的 " + Math.round(NF.DROUGHT_REGEN * 100) + "%",
+      port: () => "相邻地区间的跨区扩散速度提高至 " + NF.PORT_SPREAD + " 倍，物种 A 和物种 B 的传播都会加快",
+      close_port: () => "港口停运，与相邻地区之间的跨区扩散随之中断",
+      storm: () => "当地物种 A 和物种 B 的定殖增长率降至原来的 75%",
+      monsoon: () => "当地资源再生速度提高至 1.25 倍，湿润气候有助于两个物种生长",
+      airport: () => "恢复与全球其他地区的通航，物种 A 和物种 B 每天进行跨洲混合扩散（富裕地区比例为 0.22%，其他地区为 0.16%）",
+      close_airport: () => "关闭机场，停止该地区的空运航线",
+      lockdown: () => "当地物种 A 和物种 B 的增长率降至原来的 70%（城市）或 80%（乡村），跨区扩散中断",
+      close_corridor: () => "跨区扩散暂停，但区内扩散仍然可以进行",
+      introduce_B: () => "随机选取网格，使物种 B 的密度增加 " + fmt(ev.amount) + "，最高不超过 1",
+      protect: () => "当地生态稳定度提高 " + points(ev.stability) + " 个百分点，并启动保护区",
+      cull: () => "基础清除比例为 " + pct(ev.fraction) + "，计入抗性后实际减少 " +
         pct(ev.fraction * (1 - (UI.sim.statsA.cullResist || 0))),
-      poison: () => "目标 " + (ev.target === "both" ? "A 和 B" : ev.target) +
-        "，强度 " + pct(ev.intensity) + "，单次削减 " + pct(ev.intensity * .25),
-      resource_shift: () => (ev.pattern === "center" ? "向中央聚集" : "向 0.5 均匀化") +
-        (/[\d.]\s*%/.test(ev.raw) ? "，强度 " : "，默认强度 ") + pct(ev.strength),
-      cooperation: () => "两个物种共享资源",
-      climate: () => "改为" + NF.CLIMATE_CN[ev.climate] + "，按双方现有适应属性计算"
+      poison: () => "目标为" + (ev.target === "both" ? "物种 A 和物种 B" : "物种 " + ev.target) +
+        "，强度为 " + pct(ev.intensity) + "，单次使目标生物量减少 " + pct(ev.intensity * .25),
+      resource_shift: () => (ev.pattern === "center" ? "向中央聚集" : "向平均值 0.5 均匀化") +
+        (/[\d.]\s*%/.test(ev.raw) ? "，指定强度为 " : "，使用默认强度 ") + pct(ev.strength),
+      cooperation: () => "两个物种共享资源，增长率都会提高",
+      climate: () => "气候改为" + NF.CLIMATE_CN[ev.climate] + "，之后按照双方现有的适应属性重新计算生长"
     };
     const duration = ev.type === "protect" ? 60 : agentTimers[ev.type] ? ev.duration : 0;
     const time = duration ? duration + " 天" : ev.type === "climate" ? "持续至再次改变" : "一次生效";
@@ -915,18 +915,18 @@
     const {raw, ...data} = ev;
     const note = {
       resource_shift:"资源重分布会更新全图，regionIds 只记录指令中识别出的地点。",
-      close_corridor:"引擎在限流期内跳过跨区扩散，未使用 permeability 字段。",
-      port:"港口期间相邻地区边界上的扩散权重 ×1.6（不改变区内扩散）。",
-      close_port:"关闭港口与关闭走廊共用 closed 计时（限流期内跳过跨区扩散）。",
-      storm:"风暴期间当地 A/B 的生长项乘子为 0.75。",
-      monsoon:"季风期间当地资源再生乘子为 1.25（仅影响资源，不改扩散/竞争）。",
-      airport:"机场开放期间每 tick 与所有其他地区做少量混合（富裕地区系数 0.0022，其余 0.0016）。",
-      close_airport:"把该地区 airport 计时清零，空运航线立即停止。",
-      lockdown:"封城期间当地增长率 ×0.70（城市）或 ×0.80（乡村），跨区扩散中断。",
+      close_corridor:"引擎在限流期内会跳过跨区扩散，没有使用 permeability 字段。",
+      port:"港口开放期间，相邻地区边界上的扩散权重提高到原来的 1.6 倍，但不会改变区内扩散。",
+      close_port:"关闭港口与关闭走廊共用 closed 计时，在限流期内会跳过跨区扩散。",
+      storm:"风暴期间，当地物种 A 和物种 B 的生长乘子为 0.75。",
+      monsoon:"季风期间，当地资源再生的乘子为 1.25，只影响资源，不改变扩散或竞争。",
+      airport:"机场开放期间，每天都会与所有其他地区进行少量混合（富裕地区系数为 0.0022，其他地区为 0.0016）。",
+      close_airport:"把该地区的 airport 计时清零，空运航线会立即停止。",
+      lockdown:"封城期间，当地增长率在城市地区为原来的 0.70 倍、在乡村地区为 0.80 倍，跨区扩散中断。",
       protect:"当前引擎固定保护 60 天。",
-      climate:"气候持续至下次改变，当前引擎未单独使用 adaptCost 或 duration。",
-      poison:"每个目标只结算一次，当前引擎未使用 duration。",
-      cooperation:"引擎使用共享计时，未按 benefit、cost 单独结算。"
+      climate:"气候会持续到下次改变，当前引擎没有单独使用 adaptCost 或 duration。",
+      poison:"每个目标只结算一次，当前引擎没有使用 duration。",
+      cooperation:"引擎使用共享计时，没有按 benefit、cost 单独结算。"
     }[ev.type];
     return `<details class="agentData"><summary>查看解析 JSON</summary>
       ${note ? `<p class="small">${note}</p>` : ""}
@@ -977,9 +977,9 @@
       button.className = "agentNews";
       button.setAttribute("aria-haspopup","dialog");
       button.title = "回看指令和注入结果";
-      button.innerHTML = `<b>t${tick}</b><span>${eventNames[event.type]} · ${info.area} · ${info.time}</span><span>↗</span>`;
+      button.innerHTML = `<b>第 ${tick} 天</b><span>${eventNames[event.type]} · ${info.area} · ${info.time}</span><span>↗</span>`;
       button.onclick = () => {
-        openModal(`<h2>注入记录 · t${tick}</h2><p class="agentRaw">${escapeText(event.raw)}</p>
+        openModal(`<h2>注入记录 · 第 ${tick} 天</h2><p class="agentRaw">${escapeText(event.raw)}</p>
           ${agentCard(event,info,false)}
           <div class="small">${newsRows(record.items)}</div>${agentJSON(event)}
           <div class="row"><button onclick="closeModal()">关闭</button></div>`);
@@ -992,7 +992,7 @@
   function openAgent() {
     if (!UI.sim || UI.sim.over) return;
     UI.pendingAgent = null;
-    openModal(`<div class="agentHead"><h2>环境 Agent</h2><span>t${UI.sim.tick} · 模拟已暂停</span></div>
+    openModal(`<div class="agentHead"><h2>环境 Agent</h2><span>第 ${UI.sim.tick} 天 · 模拟已暂停</span></div>
       <p class="small">输入地区和变化，核对金色范围后再确认。</p>
       <textarea id="agentBox" aria-label="环境指令" placeholder="例如，上海港开放 60 天"></textarea>
       <div class="row"><button class="primary" onclick="NFUI.parseAgent()">解析</button>
@@ -1127,7 +1127,7 @@
     const sim = UI.sim;
     const labels = ["A 选卡","交接","B 选卡","结果"];
     return `<header class="vsSteps">
-      <b>第 ${sim.tick / turnInterval} 轮 · t${sim.tick}</b>
+      <b>第 ${sim.tick / turnInterval} 轮 · 第 ${sim.tick} 天</b>
       <ol aria-label="本轮进度">${labels.map((label,i) =>
         `<li ${i===stage ? 'aria-current="step"' : ""}>${label}</li>`).join("")}</ol>
     </header>`;
@@ -1154,7 +1154,7 @@
       UI.choice = card.dataset.action;
       const [name,cost] = moves[UI.choice];
       dialog.querySelectorAll(".choice").forEach(b => b.setAttribute("aria-pressed",b === card));
-      const balance = UI.choice === "theft" ? `先付 ${cost} EP，预计剩 ${ep-cost}–${ep} EP` : `余额 ${ep} → ${ep-cost} EP`;
+      const balance = UI.choice === "theft" ? `先支付 ${cost} 点 EP，之后预计还剩 ${ep-cost} 到 ${ep} 点 EP` : `余额将从 ${ep} 点 EP 变为 ${ep-cost} 点 EP`;
       $("vsSummary").textContent = name+" · "+balance+"。确认后不能撤销。";
       $("confirmMove").disabled = false;
     });
@@ -1187,14 +1187,14 @@
       detail = `支付 ${cost} EP，取回 ${steal} EP。${opp} 的 EP 从 ${oppEP} 变为 ${oppEP-steal}`;
       if (opp === "A") sim.epA -= steal; else sim.epB -= steal;
       if (side === "A") sim.epA += steal; else sim.epB += steal;
-      NF.pushNews(sim, "【VS】" + side + " 偷取 " + opp + " 的 " + steal + " EP。");
+      NF.pushNews(sim, "【VS】玩家 " + side + " 从玩家 " + opp + " 那里偷取了 " + steal + " 点进化点（EP）。");
       sim.actionsA += side === "A" ? 1 : 0;
       sim.actionsB += side === "B" ? 1 : 0;
     } else if (action === "gift") {
       if (opp === "A") sim.epA += 5; else sim.epB += 5;
       detail = `${opp} 收到 5 EP，合作计数加 1`;
       sim.cooperation++;
-      NF.pushNews(sim, "【VS】" + side + " 向 " + opp + " 赠送 5 EP，合作 +1。");
+      NF.pushNews(sim, "【VS】玩家 " + side + " 向玩家 " + opp + " 赠送了 5 点进化点（EP），双方合作计数加 1。");
     } else if (action === "poison") {
       // 找对手生物量最高的地区
       let best = 0, bestV = -1;
@@ -1207,19 +1207,19 @@
       detail = `${opp} 在${sim.regions[best].name}的生物量减少 13.75%。该区和己方起点的稳定度分别上升至多 16.5 和 5 个百分点`;
       const home = sim.regions[side === "A" ? sim.startRegion : (sim.startRegionB ?? sim.startRegion)];
       home.stability = NF.clamp(home.stability + 0.05, 0, 1.2);
-      NF.pushNews(sim, "【VS】" + side + " 在" + sim.regions[best].name + "对 " + opp + " 投毒。", [best]);
+      NF.pushNews(sim, "【VS】玩家 " + side + " 在" + sim.regions[best].name + "向玩家 " + opp + " 的物种投毒。", [best]);
     } else if (action === "protect") {
       for (const reg of sim.regions) reg.stability = NF.clamp(reg.stability - 0.15, 0, 1.2);
       detail = "所有地区稳定度降低 15 个百分点，最低为 0";
-      NF.pushNews(sim, "【VS】" + side + " 启动保护，所有地区稳定度 −15%。");
+      NF.pushNews(sim, "【VS】玩家 " + side + " 启动了保护，所有地区的生态稳定度降低 15 个百分点。");
     } else {
-      NF.pushNews(sim, "【VS】" + side + " 跳过了行动。");
+      NF.pushNews(sim, "【VS】玩家 " + side + " 跳过了这次行动。");
     }
     const before = UI.vsRound.beforeEvolve;
     const evolution = before === ep ? "" : `进化树余额 ${before} → ${ep} EP。`;
     const result = `<div class="entry vsReceipt"><div class="newsHead">
       <b class="${side === "A" ? "mint" : "coral"}">${side} · ${moves[action][0]}</b>
-      <span>行动时 EP　${ep} → ${evoEP(side)}</span></div>
+      <span>行动时进化点从 ${ep} 变为 ${evoEP(side)}</span></div>
       <div class="small">${evolution}${detail}</div></div>`;
     UI.choice = null;
     if (side === "A") {
@@ -1235,15 +1235,15 @@
       const rows = ["A","B"].map(player => {
         const start = UI.vsRound[player];
         return `<tr><th scope="row" class="${player === "A" ? "mint" : "coral"}">${player}</th>
-          <td>${start.ep} → <b>${evoEP(player)}</b></td>
-          <td>${start.score} → <b>${NF.score(sim,player)}</b></td></tr>`;
+          <td>${start.ep} 变为 <b>${evoEP(player)}</b></td>
+          <td>${start.score} 变为 <b>${NF.score(sim,player)}</b></td></tr>`;
       }).join("");
       const next = sim.tick + turnInterval;
       openModal(`${vsSteps(3)}<h2>本轮行动结果</h2>${UI.vsRound.receiptA}${result}
         <table class="vsTotals" aria-label="本轮开始到双方确认后的变化">
           <thead><tr><th>玩家</th><th>EP 余额</th><th>得分</th></tr></thead><tbody>${rows}</tbody>
         </table>
-        <p class="small">轮初 → 轮末，含进化和转账。EP 不计分。</p>
+        <p class="small">从轮初到轮末的变化，包含进化和转账。EP 不计分。</p>
         <footer class="vsFooter"><span>${next < sim.maxTicks ? "下一轮 · t"+next+" 由 A 先行动" : "行动轮已结束 · 最迟 t"+sim.maxTicks+" 结算"}</span>
           <button class="primary" onclick="closeModal()">继续模拟</button></footer>`);
       UI.vsRound = null;
@@ -1319,7 +1319,7 @@
         <button class="link" id="endNews">全部记录 · ${UI.log.length} 条 ↗</button></div>
       <div class="highlights">${events.map(n =>
         `<button class="endEvent ${n.reaction}" aria-label="查看第 ${n.tick} 天的记录　${escapeText(n.text)}">
-          <b>第 ${n.tick} 天</b><span>${escapeText(n.text.split(" → ")[0])}</span><span aria-hidden="true">↗</span>
+          <b>第 ${n.tick} 天</b><span>${escapeText(n.text.replace(/^【[^】]+】/, ""))}</span><span aria-hidden="true">↗</span>
         </button>`).join("")}
       </div>
       <div class="row"><button class="primary" onclick="NFUI.again()">再来一局</button><button onclick="NFUI.home()">返回主菜单</button></div>
@@ -1352,7 +1352,7 @@
       <p><b>进化：</b>在扩散/竞争/适应三棵树里花 EP；有前置、费用递增、可退化。扩散=定殖，竞争=压制 B，适应=抗稳定度/气候。</p>
       <p><b>稳定度：</b>竞争压力越大、资源越少，地区稳定度越高；>30% 限流、>55% 投放 B、>80% 清除 A，到 100% 地区崩溃。</p>
       <p><b>VS：</b>本地双人，每 40 天暂停，轮流进化、确认行动。气泡双方等值：点击金色气泡 A、B 各加等量 EP；双方也都有自动收入。</p>
-      <p><b>主动能力：</b>左侧三个能力花 EP 并有冷却：孢子爆发（目标区 A +0.18、扩散 ×1.5）、资源脉冲（资源再生 ×1.4）、抑制波（B −35%）；点按钮后点地图陆地释放。</p>
+      <p><b>主动能力：</b>左侧三个能力需要花费 EP 并有冷却时间：孢子爆发使目标地区的物种 A 密度提高 0.18、跨区扩散速度提高至 1.5 倍；资源脉冲使当地资源再生速度提高至 1.4 倍；抑制波使当地物种 B 的生物量减少 35%。点按钮后再点地图上的陆地即可释放。</p>
       <p><b>Agent：</b>用一句话改环境，先解析预览，确认后注入。</p>
       <div class="row"><button class="primary" onclick="closeModal()">明白了</button></div>
     `);

@@ -7,36 +7,36 @@
       id: "spread", name: "扩散", color: "#4ec9b0",
       desc: "提高定殖与跨区传播。",
       nodes: [
-        { id: "s1a", tier: 1, name: "风媒", cost: 5, desc: "定殖 +12%，扩散 +12%", effects: { colon: 0.12, spread: 0.12 } },
-        { id: "s1b", tier: 1, name: "水媒", cost: 5, desc: "定殖 +10%，跨区传播 +15%", effects: { colon: 0.10, spread: 0.15 } },
-        { id: "s2a", tier: 2, name: "气流上升", cost: 10, req: "s1a", desc: "定殖 +18%，扩散 +15%", effects: { colon: 0.18, spread: 0.15 } },
-        { id: "s2b", tier: 2, name: "水流网络", cost: 10, req: "s1b", desc: "定殖 +15%，扩散 +20%", effects: { colon: 0.15, spread: 0.20 } },
-        { id: "s3a", tier: 3, name: "全球走廊", cost: 20, req: "s2a", desc: "定殖 +25%，扩散 +20%", effects: { colon: 0.25, spread: 0.20 } },
-        { id: "s3b", tier: 3, name: "动物携带", cost: 20, req: "s2b", desc: "定殖 +20%，扩散 +28%", effects: { colon: 0.20, spread: 0.28 } }
+        { id: "s1a", tier: 1, name: "风媒", cost: 5, desc: "定殖力提高 12%，扩散能力提高 12%", effects: { colon: 0.12, spread: 0.12 } },
+        { id: "s1b", tier: 1, name: "水媒", cost: 5, desc: "定殖力提高 10%，跨区传播提高 15%", effects: { colon: 0.10, spread: 0.15 } },
+        { id: "s2a", tier: 2, name: "气流上升", cost: 10, req: "s1a", desc: "定殖力提高 18%，扩散能力提高 15%", effects: { colon: 0.18, spread: 0.15 } },
+        { id: "s2b", tier: 2, name: "水流网络", cost: 10, req: "s1b", desc: "定殖力提高 15%，扩散能力提高 20%", effects: { colon: 0.15, spread: 0.20 } },
+        { id: "s3a", tier: 3, name: "全球走廊", cost: 20, req: "s2a", desc: "定殖力提高 25%，扩散能力提高 20%", effects: { colon: 0.25, spread: 0.20 } },
+        { id: "s3b", tier: 3, name: "动物携带", cost: 20, req: "s2b", desc: "定殖力提高 20%，扩散能力提高 28%", effects: { colon: 0.20, spread: 0.28 } }
       ]
     },
     {
       id: "compete", name: "竞争", color: "#f2c14e",
       desc: "提高竞争压力与资源消耗。",
       nodes: [
-        { id: "c1a", tier: 1, name: "资源效率", cost: 5, desc: "资源消耗 -10%，定殖 +5%", effects: { cons: -0.10, colon: 0.05 } },
-        { id: "c1b", tier: 1, name: "毒素", cost: 6, desc: "竞争压力 +18%", effects: { comp: 0.18 } },
-        { id: "c2a", tier: 2, name: "深度开采", cost: 10, req: "c1a", desc: "资源消耗 +20%，竞争压力 +8%", effects: { cons: 0.20, comp: 0.08 } },
-        { id: "c2b", tier: 2, name: "抑制素", cost: 10, req: "c1b", desc: "竞争压力 +22%，A 对 B 压制 +10%", effects: { comp: 0.22, suppressB: 0.10 } },
-        { id: "c3a", tier: 3, name: "排斥", cost: 20, req: "c2a", desc: "竞争压力 +30%，资源消耗 +10%", effects: { comp: 0.30, cons: 0.10 } },
-        { id: "c3b", tier: 3, name: "生态位扩张", cost: 20, req: "c2b", desc: "竞争压力 +25%，定殖 +10%", effects: { comp: 0.25, colon: 0.10 } }
+        { id: "c1a", tier: 1, name: "资源效率", cost: 5, desc: "资源消耗降低 10%，定殖力提高 5%", effects: { cons: -0.10, colon: 0.05 } },
+        { id: "c1b", tier: 1, name: "毒素", cost: 6, desc: "竞争压力提高 18%", effects: { comp: 0.18 } },
+        { id: "c2a", tier: 2, name: "深度开采", cost: 10, req: "c1a", desc: "资源消耗提高 20%，竞争压力提高 8%", effects: { cons: 0.20, comp: 0.08 } },
+        { id: "c2b", tier: 2, name: "抑制素", cost: 10, req: "c1b", desc: "竞争压力提高 22%，物种 A 对物种 B 的压制提高 10%", effects: { comp: 0.22, suppressB: 0.10 } },
+        { id: "c3a", tier: 3, name: "排斥", cost: 20, req: "c2a", desc: "竞争压力提高 30%，资源消耗提高 10%", effects: { comp: 0.30, cons: 0.10 } },
+        { id: "c3b", tier: 3, name: "生态位扩张", cost: 20, req: "c2b", desc: "竞争压力提高 25%，定殖力提高 10%", effects: { comp: 0.25, colon: 0.10 } }
       ]
     },
     {
       id: "adapt", name: "适应", color: "#b58cff",
       desc: "抗清除、降稳定度、适应气候。",
       nodes: [
-        { id: "a1a", tier: 1, name: "耐寒", cost: 5, desc: "寒冷地区定殖 +20%，抗逆 +8%", effects: { cold: 0.20, resist: 0.08 } },
-        { id: "a1b", tier: 1, name: "耐热", cost: 5, desc: "炎热地区定殖 +20%，抗逆 +8%", effects: { hot: 0.20, resist: 0.08 } },
-        { id: "a2a", tier: 2, name: "抗毒", cost: 10, req: "a1a", desc: "清除效果 -30%，抗逆 +12%", effects: { cullResist: 0.30, resist: 0.12 } },
-        { id: "a2b", tier: 2, name: "抗逆", cost: 10, req: "a1b", desc: "稳定度上涨 -15%，抗逆 +15%", effects: { stabilityResist: 0.15, resist: 0.15 } },
-        { id: "a3a", tier: 3, name: "生态稳态", cost: 20, req: "a2a", desc: "稳定度自然回落 +，死亡 -20%", effects: { stabilityResist: 0.20, resist: 0.20, mortality: -0.20 } },
-        { id: "a3b", tier: 3, name: "耐旱", cost: 20, req: "a2b", desc: "干旱地区定殖 +25%，抗逆 +12%", effects: { arid: 0.25, resist: 0.12 } }
+        { id: "a1a", tier: 1, name: "耐寒", cost: 5, desc: "寒冷地区的定殖力提高 20%，抗逆能力提高 8%", effects: { cold: 0.20, resist: 0.08 } },
+        { id: "a1b", tier: 1, name: "耐热", cost: 5, desc: "炎热地区的定殖力提高 20%，抗逆能力提高 8%", effects: { hot: 0.20, resist: 0.08 } },
+        { id: "a2a", tier: 2, name: "抗毒", cost: 10, req: "a1a", desc: "清除效果降低 30%，抗逆能力提高 12%", effects: { cullResist: 0.30, resist: 0.12 } },
+        { id: "a2b", tier: 2, name: "抗逆", cost: 10, req: "a1b", desc: "稳定度上涨速度降低 15%，抗逆能力提高 15%", effects: { stabilityResist: 0.15, resist: 0.15 } },
+        { id: "a3a", tier: 3, name: "生态稳态", cost: 20, req: "a2a", desc: "稳定度自然回落加快，死亡降低 20%", effects: { stabilityResist: 0.20, resist: 0.20, mortality: -0.20 } },
+        { id: "a3b", tier: 3, name: "耐旱", cost: 20, req: "a2b", desc: "干旱地区的定殖力提高 25%，抗逆能力提高 12%", effects: { arid: 0.25, resist: 0.12 } }
       ]
     }
   ];
@@ -100,7 +100,7 @@
     NF.recalc(sim, side);
     if (!silent && side === "A") {
       const n = NF.NODE_BY_ID[id];
-      NF.pushNews(sim, "【进化】" + n.name + "（" + n.desc + "）");
+      NF.pushNews(sim, "【进化】物种 A 进化出了「" + n.name + "」：" + n.desc + "。");
     }
     return { ok: true, cost: chk.cost };
   };
@@ -114,7 +114,7 @@
     const refund = Math.floor((node.cost + Math.max(0, ev.size)) * 0.5);
     if (side === "A") sim.epA += refund; else sim.epB += refund;
     NF.recalc(sim, side);
-    if (side === "A") NF.pushNews(sim, "【退化】" + node.name + "，返还 " + refund + " EP。");
+    if (side === "A") NF.pushNews(sim, "【退化】物种 A 退化了「" + node.name + "」，返还 " + refund + " 点进化点（EP）。");
     return { ok: true, refund };
   };
 

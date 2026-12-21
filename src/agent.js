@@ -178,7 +178,7 @@
       case "airport": NF.applyAirport(sim, ev.regionIds, ev.duration); break;
       case "close_airport":
         for (const id of ev.regionIds) sim.regions[id].airport = 0;
-        NF.pushNews(sim, "【机场】" + ev.regionIds.map(i => sim.regions[i].airportName).join("、") + " 关闭 → 空运航线停止，跨洲扩散中断。", ev.regionIds, "limit");
+        NF.pushNews(sim, "【机场】" + ev.regionIds.map(i => sim.regions[i].airportName).join("、") + "已经关闭，空运航线停止，跨洲扩散随之中断。", ev.regionIds, "limit");
         break;
       case "lockdown": NF.applyLockdown(sim, ev.regionIds, ev.duration); break;
       case "close_corridor": NF.applyClose(sim, ev.regionIds, ev.duration); break;
@@ -193,10 +193,10 @@
       case "cooperation": NF.applyCooperation(sim, ev.regionIds, ev.benefit, ev.duration); break;
       case "climate":
         for (const id of ev.regionIds) sim.regions[id].climate = ev.climate;
-        NF.pushNews(sim, "【环境】" + ev.regionLabel + " 气候转为 " + (NF.CLIMATE_CN[ev.climate] || ev.climate) + " → 按该区气候与两物种适应属性重新计算增长。", ev.regionIds);
+        NF.pushNews(sim, "【环境】" + ev.regionLabel + "的气候转为" + (NF.CLIMATE_CN[ev.climate] || ev.climate) + "，之后会按照该地区的气候和两个物种的适应属性重新计算生长。", ev.regionIds);
         break;
       default:
-        NF.pushNews(sim, "【Agent】未识别事件：" + ev.type);
+        NF.pushNews(sim, "【Agent】无法识别这个事件：" + ev.type);
     }
     sim.trace.push({ tick: sim.tick, raw: ev.raw || "", event: ev });
     if (sim.trace.length > 50) sim.trace.shift();

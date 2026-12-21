@@ -64,7 +64,7 @@ section{background:var(--paper);border-radius:.72rem;padding:.54rem .78rem;font-
 #news .newsRow{padding-top:.24rem}
 #news .newsRow:first-child{color:var(--text)}
 #btnNews,#btnAreaNews{font-size:.85rem}
-.newsRow{display:grid;grid-template-columns:2.8rem 1fr;gap:.4rem;line-height:1.55}
+.newsRow{display:grid;grid-template-columns:4rem 1fr;gap:.4rem;line-height:1.55}
 .newsRow b{color:var(--muted);font-weight:500}
 .newsRow em{color:var(--mint);margin-right:.48rem;font-style:normal;font-weight:600}
 .newsRow.limit em{color:var(--blue)}
@@ -300,7 +300,7 @@ dialog.evolve .treeHint{margin:.15rem 0 .6rem;padding:.42rem .72rem;min-height:2
   .breakdown th:first-child{width:5.25rem}
   .breakdown th,.breakdown td{padding-inline:.25rem}
   .breakdown thead th:not(:first-child){font-size:1.25rem}
-  .endEvent{grid-template-columns:4.8rem 1fr auto;padding:.64rem .1rem}
+  .endEvent{grid-template-columns:4.35rem 1fr auto;padding:.44rem .1rem;font-size:.88rem;line-height:1.4}
   .recap .small{font-size:.84rem}
   .result .newsHead>span{font-size:.88rem}
   .meter b{width:2.8rem}
@@ -437,11 +437,11 @@ dialog.evolve .treeHint{margin:.15rem 0 .6rem;padding:.42rem .72rem;min-height:2
 #abilityDock button:disabled .abIcon{filter:grayscale(.7)}
 
 /* bottom-left event feed */
-#log{left:.55rem;bottom:.55rem;width:17.4rem;height:6.4rem;padding:.34rem .5rem .4rem;background:linear-gradient(180deg,#0a252de8,#071a20e8);border:1px solid #2e5360;border-radius:.42rem;font-size:.8rem;box-shadow:0 .2rem .8rem #01090caa;backdrop-filter:blur(3px)}
+#log{left:.55rem;bottom:.55rem;width:17.4rem;height:7.5rem;padding:.34rem .5rem .4rem;background:linear-gradient(180deg,#0a252de8,#071a20e8);border:1px solid #2e5360;border-radius:.42rem;font-size:.8rem;box-shadow:0 .2rem .8rem #01090caa;backdrop-filter:blur(3px)}
 #log h2{font-size:.82rem}
 #log #news{font-size:.76rem}
-#log .newsRow{grid-template-columns:2.1rem 1fr;gap:.25rem;line-height:1.38;padding:.2rem .18rem}
-#log .newsRow b{font-size:.68rem}
+#log .newsRow{grid-template-columns:3.3rem 1fr;gap:.25rem;line-height:1.38;padding:.2rem .18rem}
+#log .newsRow b{font-size:.64rem;white-space:nowrap}
 #log .newsRow em{font-size:.72rem}
 
 /* selected region environment line, floating above map bottom center */

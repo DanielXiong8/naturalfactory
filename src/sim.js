@@ -16,9 +16,9 @@
   NF.RESEARCH_RATE = 0.00035;
   // 主动能力（对齐 Plague Inc 的 ACTIVE ABILITIES：花 EP + 冷却，点地图选目标地区）
   NF.ABILITIES = {
-    burst: { name: "孢子爆发", cost: 4, cooldown: 50, duration: 30, desc: "目标地区 A 密度 +0.18，跨区扩散 ×1.5（30 天）" },
-    pulse: { name: "资源脉冲", cost: 3, cooldown: 60, duration: 60, desc: "目标地区资源再生 ×1.4（60 天）" },
-    suppress: { name: "抑制波", cost: 5, cooldown: 70, duration: 0, desc: "目标地区 B 生物量 −35%" }
+    burst: { name: "孢子爆发", cost: 4, cooldown: 50, duration: 30, desc: "目标地区物种 A 密度提高 0.18，跨区扩散速度提高至 1.5 倍，持续 30 天" },
+    pulse: { name: "资源脉冲", cost: 3, cooldown: 60, duration: 60, desc: "目标地区资源再生速度提高至 1.4 倍，持续 60 天" },
+    suppress: { name: "抑制波", cost: 5, cooldown: 70, duration: 0, desc: "目标地区物种 B 生物量减少 35%" }
   };
   NF.REGION_COLS = 4;
   NF.REGION_ROWS = 3;
@@ -275,8 +275,8 @@
     sim.totalB0 = sumArr(sim.B);
     NF.recalc(sim, "A");
     NF.recalc(sim, "B");
-    NF.pushNews(sim, "物种 A 在" + sim.regions[sim.startRegion].name + "定殖，B 在" + sim.regions[sim.startRegionB].name + "定殖。", [sim.startRegion, sim.startRegionB]);
-    NF.pushNews(sim, "单区崩溃只压制当地 A。全部地区崩溃才会因此判负。");
+    NF.pushNews(sim, "物种 A 在" + sim.regions[sim.startRegion].name + "定殖，物种 B 在" + sim.regions[sim.startRegionB].name + "定殖。", [sim.startRegion, sim.startRegionB]);
+    NF.pushNews(sim, "单个地区崩溃只会压制当地的物种 A；只有全部地区都崩溃，才会因此判负。");
     return sim;
   };
 
@@ -365,7 +365,7 @@
     for (const reg of sim.regions) {
       if (reg.closed > 0) {
         reg.closed--;
-        if (reg.closed === 0) NF.pushNews(sim, "【港口】" + reg.name + " 的 " + reg.portName + " 解除限流重新开放 → 与邻区的跨区扩散恢复。", [reg.id], "port");
+        if (reg.closed === 0) NF.pushNews(sim, "【港口】" + reg.name + "的 " + reg.portName + " 解除限流并重新开放，与邻区之间的跨区扩散已经恢复。", [reg.id], "port");
       }
       if (reg.port > 0) reg.port--;
       if (reg.spore > 0) reg.spore--;
@@ -482,7 +482,7 @@
       }
       if (revealed) {
         sim.bStartRevealed = true;
-        NF.pushNews(sim, "【情报】对手起点已暴露：B 的起点在 " + sim.regions[sim.startRegionB].name + "。", [sim.startRegionB]);
+        NF.pushNews(sim, "【情报】对手的起点已经暴露：物种 B 起源于" + sim.regions[sim.startRegionB].name + "。", [sim.startRegionB]);
       }
     }
 
@@ -502,14 +502,14 @@
       reg.alert = reg.stability;
       if (reg.stability >= 1) {
         reg.collapsed = true;
-        NF.pushNews(sim, "【崩溃】" + reg.name + "（" + reg.city + "）稳定度达到 100% → 该区崩溃，当地 A 每 1 天 ×0.985 持续衰减。", [reg.id], "collapse");
+        NF.pushNews(sim, "【崩溃】" + reg.name + "（" + reg.city + "）的生态稳定度达到 100%，该地区已经崩溃，当地的物种 A 每天会继续衰减约 1.5%。", [reg.id], "collapse");
       } else if (reg.stability > 0.8 && reg.reactStage < 3) {
         reg.reactStage = 3;
         reg.cull = 80;
         const cells = NF.regionCells(reg.id);
         const cull = 1 - 0.25 * (1 - (sim.statsA.cullResist || 0));
         for (const i of cells) sim.A[i] *= cull;
-        NF.pushNews(sim, "【清除】" + reg.name + "（" + reg.city + "）稳定度超过 80% → 当地 A 减少 " + Math.round((1-cull)*1000)/10 + "%，并锁定 80 天。", [reg.id], "cull");
+        NF.pushNews(sim, "【清除】" + reg.name + "（" + reg.city + "）的生态稳定度超过 80%，当地开始清除物种 A，使当地的物种 A 减少 " + Math.round((1-cull)*1000)/10 + "%，并进入为期 80 天的清除锁定。", [reg.id], "cull");
       } else if (reg.stability > 0.55 && reg.reactStage < 2) {
         reg.reactStage = 2;
         const cells = NF.regionCells(reg.id);
@@ -517,11 +517,11 @@
         for (const i of cells) {
           if (sim.rng() < 0.18) { sim.B[i] = NF.clamp(sim.B[i] + 0.25, 0, 1); added++; }
         }
-        NF.pushNews(sim, "【投放 B】" + reg.name + "（" + reg.city + "）稳定度超过 55% → 向 " + added + " 格投放 B（每格 +0.25），当地 B 约 +" + (added * 0.25).toFixed(1) + "。", [reg.id], "introduce");
+        NF.pushNews(sim, "【投放 B】" + reg.name + "（" + reg.city + "）的生态稳定度超过 55%，当地向 " + added + " 个网格投放了物种 B，每个网格的物种 B 密度增加 0.25，当地物种 B 的生物量约增加 " + (added * 0.25).toFixed(1) + "。", [reg.id], "introduce");
       } else if (reg.stability > 0.3 && reg.reactStage < 1) {
         reg.reactStage = 1;
         reg.closed = 90;
-        NF.pushNews(sim, "【限流】" + reg.name + " 的 " + reg.portName + " 因稳定度超过 30% 关闭 90 天 → 与邻区的跨区扩散中断。", [reg.id], "limit");
+        NF.pushNews(sim, "【限流】由于" + reg.name + "的生态稳定度超过 30%，" + reg.portName + "被关闭 90 天，与邻区之间的跨区扩散随之中断。", [reg.id], "limit");
       }
     }
 
@@ -578,7 +578,7 @@
         for (const m of [0.25, 0.5, 0.75, 0.95]) {
           if (sim.research >= m && sim.researchMilestone < m) {
             sim.researchMilestone = m;
-            NF.pushNews(sim, "【研究】全球生态防御研究达 " + Math.round(m * 100) + "% → 各国加快防御研究，A 将受到更强抑制。");
+            NF.pushNews(sim, "【研究】全球生态防御研究已经完成 " + Math.round(m * 100) + "%，各国正在加快防御研究，物种 A 将受到更强的抑制。");
           }
         }
         if (sim.research >= 1) researchDone = true;
@@ -590,28 +590,28 @@
     const collapsed = sim.regions.filter(r => r.collapsed).length;
     if (researchDone) {
       sim.over = true; sim.winner = "B"; sim.endReason = "research";
-      NF.pushNews(sim, "【研究】全球生态防御研究 100% 完成 → 各国实施全面生态抑制，B 胜。");
+      NF.pushNews(sim, "【研究】全球生态防御研究已全部完成，各国开始实施全面生态抑制，物种 B 获得胜利。");
     } else if (tot.b < sim.totalB0 * 0.04 && tot.a > sim.totalA0 * 0.5) {
       sim.over = true; sim.winner = "A";
       sim.endReason = "suppression";
-      NF.pushNews(sim, "【胜利】B 低于初始量的 4%，A 仍高于初始量的 50%。");
+      NF.pushNews(sim, "【胜利】物种 B 的生物量已经低于初始量的 4%，而物种 A 仍高于初始量的 50%，物种 A 获胜。");
     } else if (tot.a < sim.totalA0 * 0.04) {
       sim.over = true; sim.winner = "B";
       sim.endReason = "depletion";
-      NF.pushNews(sim, "【失败】A 的生物量已低于初始量的 4%。");
+      NF.pushNews(sim, "【失败】物种 A 的生物量已经低于初始量的 4%，物种 A 失败。");
     } else if (collapsed >= NF.REGIONS) {
       sim.over = true; sim.winner = "B";
       sim.endReason = "collapse";
-      NF.pushNews(sim, "【失败】所有地区稳定度崩溃，A 被全面抑制。");
+      NF.pushNews(sim, "【失败】所有地区的生态稳定度都已经崩溃，物种 A 被全面抑制，物种 A 失败。");
     } else if (tick >= sim.maxTicks) {
       sim.over = true;
       sim.endReason = "score";
       // 规则冻结（2026-12-15）：限时终局同分——单人判 A 胜（沿用既有），双人 VS 判平局（winner="draw"）
       const scoreA = NF.score(sim, "A"), scoreB = NF.score(sim, "B");
       sim.winner = scoreA > scoreB ? "A" : scoreB > scoreA ? "B" : (sim.mode === "vs" ? "draw" : "A");
-      const verdict = scoreA === scoreB ? (sim.mode === "vs" ? "双人同分，判为平局" : "单人同分，A 胜")
-        : sim.winner + " 领先 " + Math.abs(scoreA-scoreB) + " 分";
-      NF.pushNews(sim, "【终局】达到 " + sim.maxTicks + " 天，" + verdict + "。");
+      const verdict = scoreA === scoreB ? (sim.mode === "vs" ? "双方同分，判为平局" : "单人模式下双方同分，判物种 A 获胜")
+        : "物种 " + sim.winner + " 领先 " + Math.abs(scoreA-scoreB) + " 分";
+      NF.pushNews(sim, "【终局】对局已经进行到第 " + sim.maxTicks + " 天，" + verdict + "。");
     }
   };
 
@@ -650,12 +650,12 @@
 
   NF.applyDrought = function (sim, regionIds, duration) {
     for (const id of regionIds) sim.regions[id].drought = Math.max(sim.regions[id].drought, duration);
-    NF.pushNews(sim, "【环境】" + regionIds.map(i => sim.regions[i].name).join("、") + " 干旱 " + duration + " 天 → 资源再生 ×" + NF.DROUGHT_REGEN + "，依赖资源的增长放缓。", regionIds);
+    NF.pushNews(sim, "【环境】" + regionIds.map(i => sim.regions[i].name).join("、") + "将遭遇持续 " + duration + " 天的干旱，期间资源再生速度降至原来的 " + Math.round(NF.DROUGHT_REGEN * 100) + "%，依赖资源的增长也会随之放缓。", regionIds);
   };
 
   NF.applyClose = function (sim, regionIds, duration) {
     for (const id of regionIds) sim.regions[id].closed = Math.max(sim.regions[id].closed, duration);
-    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 关闭走廊 " + duration + " 天 → 跨区扩散暂停，区内仍可扩散。", regionIds);
+    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + "将关闭跨区走廊 " + duration + " 天，期间跨区扩散暂停，但区内扩散仍然可以进行。", regionIds);
   };
 
   function adjacentRegionIds(id) {
@@ -673,7 +673,7 @@
     const own = new Set(regionIds), adj = new Set();
     for (const id of regionIds) for (const n of adjacentRegionIds(id)) if (!own.has(n)) adj.add(n);
     const adjNames = Array.from(adj).map(i => NF.REGION_NAMES[i]).join("、") || "其他地区";
-    NF.pushNews(sim, "【港口】" + portNames + " 开放 " + duration + " 天 → 与 " + adjNames + " 的跨区扩散 ×" + (NF.PORT_SPREAD || 1.6) + "，A/B 传播加快。", regionIds, "port");
+    NF.pushNews(sim, "【港口】" + portNames + "将开放 " + duration + " 天，期间与" + adjNames + "之间的跨区扩散速度提高至 " + (NF.PORT_SPREAD || 1.6) + " 倍，物种 A 和物种 B 的传播都会加快。", regionIds, "port");
   };
 
   NF.applyClosePort = function (sim, regionIds, duration) {
@@ -682,36 +682,36 @@
     const own = new Set(regionIds), adj = new Set();
     for (const id of regionIds) for (const n of adjacentRegionIds(id)) if (!own.has(n)) adj.add(n);
     const adjNames = Array.from(adj).map(i => NF.REGION_NAMES[i]).join("、") || "其他地区";
-    NF.pushNews(sim, "【港口】" + portNames + " 关闭 " + duration + " 天 → 与 " + adjNames + " 的跨区扩散中断。", regionIds, "port");
+    NF.pushNews(sim, "【港口】" + portNames + "将关闭 " + duration + " 天，期间与" + adjNames + "之间的跨区扩散中断。", regionIds, "port");
   };
 
   NF.applyStorm = function (sim, regionIds, duration) {
     for (const id of regionIds) sim.regions[id].storm = Math.max(sim.regions[id].storm || 0, duration);
     const cities = regionIds.map(i => sim.regions[i].city).join("、");
     const monsoonZone = regionIds.some(i => sim.regions[i].geo.monsoon.startsWith("强"));
-    NF.pushNews(sim, "【风暴】" + cities + " 等地遭遇风暴 " + duration + " 天 → 当地 A/B 定殖增长率 ×0.75" +
-      (monsoonZone ? "；该区位于强季风带，风暴与洪涝风险偏高。" : "。"), regionIds, "storm");
+    NF.pushNews(sim, "【风暴】" + cities + "等地将遭遇持续 " + duration + " 天的风暴，期间当地物种 A 和物种 B 的定殖增长率降至原来的 75%" +
+      (monsoonZone ? "；该地区位于强季风带，风暴与洪涝风险也偏高。" : "。"), regionIds, "storm");
   };
 
   NF.applyAirport = function (sim, regionIds, duration) {
     for (const id of regionIds) sim.regions[id].airport = Math.max(sim.regions[id].airport || 0, duration);
     const names = regionIds.map(i => sim.regions[i].airportName).join("、");
     const rich = regionIds.some(i => sim.regions[i].traits.wealth === "富裕");
-    NF.pushNews(sim, "【机场】" + names + " 开放 " + duration + " 天 → 与全球其他地区通航：A/B 每天按 " + (rich ? "0.22%" : "0.16%") + " 比例跨洲扩散。", regionIds, "port");
+    NF.pushNews(sim, "【机场】" + names + "将开放 " + duration + " 天，恢复与全球其他地区的通航；期间物种 A 和物种 B 每天按 " + (rich ? "0.22%" : "0.16%") + " 的比例与其他地区进行跨洲混合扩散。", regionIds, "port");
   };
 
   NF.applyLockdown = function (sim, regionIds, duration) {
     for (const id of regionIds) sim.regions[id].lockdown = Math.max(sim.regions[id].lockdown || 0, duration);
     const names = regionIds.map(i => sim.regions[i].name).join("、");
     const urban = regionIds.some(i => sim.regions[i].traits.density === "城市");
-    NF.pushNews(sim, "【封城】" + names + " 宵禁封城 " + duration + " 天 → 当地 A/B 增长率 ×" + (urban ? "0.70" : "0.80") + "，跨区扩散中断。", regionIds, "limit");
+    NF.pushNews(sim, "【封城】" + names + "将实施 " + duration + " 天的宵禁封城，期间当地物种 A 和物种 B 的增长率降至原来的 " + (urban ? "70%" : "80%") + "，跨区扩散随之中断。", regionIds, "limit");
   };
 
   NF.applyMonsoon = function (sim, regionIds, duration) {
     for (const id of regionIds) sim.regions[id].monsoon = Math.max(sim.regions[id].monsoon || 0, duration);
     const names = regionIds.map(i => sim.regions[i].name).join("、");
     const belt = regionIds.map(i => sim.regions[i].geo.monsoon).join("；");
-    NF.pushNews(sim, "【季风】" + names + " 季风爆发 " + duration + " 天 → 当地资源再生 ×1.25，湿润期促进 A/B 生长（" + belt + "）。", regionIds, "monsoon");
+    NF.pushNews(sim, "【季风】" + names + "将迎来持续 " + duration + " 天的季风爆发，期间当地资源再生速度提高至 1.25 倍，湿润气候有助于物种 A 和物种 B 生长（" + belt + "）。", regionIds, "monsoon");
   };
 
   NF.applyIntroduceB = function (sim, regionIds, amount) {
@@ -719,7 +719,7 @@
       const cells = NF.regionCells(id);
       for (const i of cells) if (sim.rng() < 0.18) sim.B[i] = NF.clamp(sim.B[i] + amount, 0, 1);
     }
-    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 投放物种 B（密度 +" + amount + "）→ 当地 B 生物量上升。", regionIds);
+    NF.pushNews(sim, "【地区】已在" + regionIds.map(i => sim.regions[i].name).join("、") + "投放物种 B，每个投放格点的物种 B 密度增加 " + amount + "，当地物种 B 的生物量随之上升。", regionIds);
   };
 
   NF.applyProtect = function (sim, regionIds, stability) {
@@ -728,7 +728,7 @@
       reg.stability = NF.clamp(reg.stability + stability, 0, 1.2);
       reg.protect = 60;
     }
-    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 启动保护区，稳定度 +" + Math.round(stability * 100) + " 个百分点 → 该区 A 扩张 ×0.85，保护 60 天。", regionIds);
+    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + "启动了保护区，当地生态稳定度提高 " + Math.round(stability * 100) + " 个百分点，物种 A 的扩张速度降至原来的 85%，保护效果持续 60 天。", regionIds);
   };
 
   NF.applyCull = function (sim, regionIds, fraction) {
@@ -737,7 +737,7 @@
       const cells = NF.regionCells(id);
       for (const i of cells) sim.A[i] *= (1 - eff);
     }
-    NF.pushNews(sim, "【地区】" + regionIds.map(i => sim.regions[i].name).join("、") + " 清除 A 种群 " + Math.round(eff * 1000)/10 + "% → 受影响地区 A 直接减少。", regionIds);
+    NF.pushNews(sim, "【地区】已在" + regionIds.map(i => sim.regions[i].name).join("、") + "清除物种 A 种群，计入抗性后实际使受影响地区的物种 A 减少 " + Math.round(eff * 1000)/10 + "%。", regionIds);
   };
 
   NF.applyResourceShift = function (sim, pattern, strength) {
@@ -755,7 +755,7 @@
       // 均匀化：向 0.5 拉
       for (let i = 0; i < NF.CELLS; i++) sim.R[i] = NF.clamp(sim.R[i] * (1 - strength) + 0.5 * strength, 0.05, 1);
     }
-    NF.pushNews(sim, "【环境】资源向" + (pattern === "center" ? "中央" : "均匀") + "重新分布 → " + (pattern === "center" ? "中心格资源上升、边缘下降。" : "各区资源向 0.5 均匀化。"));
+    NF.pushNews(sim, "【环境】资源已向" + (pattern === "center" ? "中央" : "均匀") + "重新分布，" + (pattern === "center" ? "中心区域的资源上升，边缘区域的资源下降。" : "各地区的资源都向 0.5 的平均水平靠拢。"));
   };
 
   NF.applyPoison = function (sim, targetSide, regionIds, intensity) {
@@ -768,7 +768,7 @@
       for (const i of cells) arr[i] *= (1 - intensity * 0.25);
     }
     sim.poison++;
-    NF.pushNews(sim, "【投毒】在" + regionIds.map(i => sim.regions[i].name).join("、") + " 对 " + targetSide + " 投毒 → 目标生物量 −" + Math.round(intensity * 25) + "%，稳定度 +" + Math.round(intensity * 30) + " 个百分点。", regionIds);
+    NF.pushNews(sim, "【投毒】已在" + regionIds.map(i => sim.regions[i].name).join("、") + "对物种 " + targetSide + " 投毒，目标生物量减少 " + Math.round(intensity * 25) + "%，当地生态稳定度提高 " + Math.round(intensity * 30) + " 个百分点。", regionIds);
   };
 
   NF.applyCooperation = function (sim, regionIds, benefit, duration) {
@@ -778,7 +778,7 @@
       reg.protect = Math.max(reg.protect, 0);
       reg.coop = Math.max(reg.coop || 0, duration);
     }
-    NF.pushNews(sim, "【合作】在 " + regionIds.map(i => sim.regions[i].name).join("、") + " 共享资源 " + duration + " 天 → 两物种增长率 +10%。", regionIds);
+    NF.pushNews(sim, "【合作】" + regionIds.map(i => sim.regions[i].name).join("、") + "将进入 " + duration + " 天的资源共享期，两个物种的增长率都提高 10%。", regionIds);
   };
 
   NF.useAbility = function (sim, key, regionId) {
@@ -797,14 +797,14 @@
         if (sim.A[i] < 1) { sim.A[i] = NF.clamp(sim.A[i] + 0.18, 0, 1); added++; }
       }
       reg.spore = Math.max(reg.spore || 0, def.duration);
-      NF.pushNews(sim, "【能力】孢子爆发 × " + reg.name + " → " + added + " 格 A 密度 +0.18，跨区扩散 ×1.5，持续 " + def.duration + " 天。", [regionId], "port");
+      NF.pushNews(sim, "【能力】孢子爆发已在" + reg.name + "释放：当地 " + added + " 个网格中的物种 A 密度提高 0.18，跨区扩散速度提高至 1.5 倍，效果持续 " + def.duration + " 天。", [regionId], "port");
     } else if (key === "pulse") {
       reg.pulse = Math.max(reg.pulse || 0, def.duration);
-      NF.pushNews(sim, "【能力】资源脉冲 × " + reg.name + " → 当地资源再生 ×1.4，持续 " + def.duration + " 天。", [regionId], "port");
+      NF.pushNews(sim, "【能力】资源脉冲已在" + reg.name + "释放：当地资源再生速度提高至 1.4 倍，效果持续 " + def.duration + " 天。", [regionId], "port");
     } else {
       let lost = 0;
       for (const i of NF.regionCells(regionId)) { lost += sim.B[i] * 0.35; sim.B[i] *= 0.65; }
-      NF.pushNews(sim, "【能力】抑制波 × " + reg.name + " → 当地 B 生物量 −35%（约 −" + lost.toFixed(1) + "）。", [regionId], "cull");
+      NF.pushNews(sim, "【能力】抑制波已在" + reg.name + "释放：当地的物种 B 生物量减少 35%，约减少 " + lost.toFixed(1) + "。", [regionId], "cull");
     }
     return { ok: true, cost: def.cost };
   };
