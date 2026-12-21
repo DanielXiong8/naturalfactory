@@ -356,3 +356,6 @@ dialog.evolve .treeHint{margin:.15rem 0 .6rem;padding:.42rem .72rem;min-height:2
 @media (max-width:730px) and (orientation:portrait){
   #geoInfo{position:static;left:auto;right:auto;bottom:auto;pointer-events:auto}
 }
+
+/* 首屏必须盖住地图 HUD/面板/事件浮层（#panel/#log/#geoInfo 有 z-index:2） */
+#start{z-index:10}
