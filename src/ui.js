@@ -62,7 +62,7 @@
     }
     if (event.key === "Escape" && (UI.vsSide || UI.sim?.over)) {
       event.preventDefault();
-      if ($("newsBack")) showEnd();
+      if ($("newsBack")) $("newsBack").click();
       else if (UI.evoReturnVS) UI.evoClose();
     }
   });
@@ -224,105 +224,52 @@
   const layers = $("layers");
   let layer = "all", selected = null, focusEvent = null;
   const colors = ["#79edc3", "#ff997e", "#d4d89a"];
-  // ---------- 世界地图底图：大陆与海洋（视觉层；64×64 模拟网格与动力学保持不变） ----------
-  const WORLD_W = 480, WORLD_H = 270;    // 16:9 底图（每格 7.5×4.2 像素）
+  // ---------- 真实世界地图（Natural Earth 110m 预生成掩码；视觉层，64×64 模拟网格与动力学不变） ----------
+  const WORLD_W = NF.WORLD.W, WORLD_H = NF.WORLD.H, WORLD_Y = NF.WORLD.Y;
   const OCEAN = 65535;
-  const BLOCK_X = [0, 120, 240, 360, 480];
-  const BLOCK_Y = [0, 90, 180, 270];
   const ROW_CELLS = [21, 21, 22];
   const ROW_START = [0, 21, 42];
-  // 每个地区（4×3 块内的局部坐标 0..1）由若干软椭圆 metaball 拼成大陆/岛屿：
-  // [cx, cy, rx, ry, weight]。相邻块在共享边附近的椭圆相接，形成几块大陆；
-  // 其余为海洋：北原+西丘+南沙（西大陆）、北岭+中央+南野（中大陆）、
-  // 北泽+北林+东谷+东岸（东大陆）、南湖+南湾（南岛群）。
-  const CONTINENTS = [
-    // 0 北美洲
-    [[0.48, 0.40, 0.40, 0.34, 1.0], [0.35, 0.16, 0.28, 0.18, 0.75], [0.20, 0.45, 0.16, 0.24, 0.7], [0.76, 0.42, 0.20, 0.22, 0.75], [0.62, 0.80, 0.18, 0.18, 0.85], [0.66, 0.94, 0.12, 0.12, 0.75]],
-    // 1 欧洲
-    [[0.46, 0.42, 0.26, 0.26, 1.0], [0.24, 0.40, 0.14, 0.16, 0.65], [0.44, 0.18, 0.16, 0.14, 0.65], [0.92, 0.46, 0.20, 0.22, 1.0], [0.50, 0.78, 0.18, 0.12, 0.6]],
-    // 2 北亚
-    [[0.08, 0.45, 0.20, 0.24, 0.95], [0.45, 0.42, 0.38, 0.34, 1.0], [0.40, 0.15, 0.26, 0.16, 0.7], [0.92, 0.46, 0.22, 0.22, 1.0], [0.45, 0.90, 0.24, 0.16, 0.8]],
-    // 3 东亚
-    [[0.08, 0.45, 0.20, 0.24, 1.0], [0.52, 0.45, 0.32, 0.30, 1.0], [0.80, 0.36, 0.12, 0.18, 0.6], [0.50, 0.94, 0.20, 0.20, 1.0]],
-    // 4 南美西部
-    [[0.64, 0.08, 0.14, 0.14, 0.8], [0.42, 0.42, 0.26, 0.34, 1.0], [0.50, 0.78, 0.22, 0.20, 0.85], [0.50, 0.93, 0.18, 0.14, 0.8]],
-    // 5 非洲
-    [[0.50, 0.12, 0.22, 0.12, 0.7], [0.52, 0.44, 0.34, 0.34, 1.0], [0.24, 0.42, 0.16, 0.22, 0.7], [0.52, 0.93, 0.20, 0.20, 1.0]],
-    // 6 南亚
-    [[0.44, 0.10, 0.22, 0.14, 0.8], [0.40, 0.42, 0.26, 0.30, 0.95], [0.46, 0.76, 0.14, 0.16, 0.7]],
-    // 7 东南亚
-    [[0.50, 0.06, 0.20, 0.18, 1.0], [0.48, 0.42, 0.26, 0.24, 0.9], [0.44, 0.70, 0.18, 0.12, 0.6], [0.66, 0.80, 0.10, 0.10, 0.5]],
-    // 8 南美东南部
-    [[0.50, 0.10, 0.20, 0.16, 0.8], [0.52, 0.42, 0.34, 0.30, 1.0], [0.50, 0.72, 0.18, 0.18, 0.75]],
-    // 9 非洲南部
-    [[0.50, 0.06, 0.20, 0.18, 1.0], [0.50, 0.42, 0.26, 0.30, 0.95], [0.50, 0.70, 0.14, 0.16, 0.7]],
-    // 10 南洋群岛
-    [[0.22, 0.3, 0.14, 0.10, 0.75], [0.55, 0.35, 0.16, 0.10, 0.8], [0.4, 0.62, 0.15, 0.09, 0.7], [0.72, 0.68, 0.14, 0.10, 0.7]],
-    // 11 大洋洲
-    [[0.48, 0.46, 0.32, 0.26, 1.0], [0.35, 0.20, 0.16, 0.12, 0.65], [0.78, 0.66, 0.10, 0.12, 0.55], [0.62, 0.78, 0.10, 0.08, 0.5]]
-  ];
   const mapCell = new Uint16Array(WORLD_W * WORLD_H).fill(OCEAN);
   const mapRegion = new Int8Array(WORLD_W * WORLD_H).fill(-1);
-  const regionAnchor = [];
+  const regionAnchor = NF.WORLD.anchors.map(a => a.slice());
   const regionMask = [];
   const landIdx = [];
   const landSrc = [];
   const mapEdge = document.createElement("canvas");
   mapEdge.width = WORLD_W; mapEdge.height = WORLD_H;
   (function buildWorld() {
-    for (let reg = 0; reg < NF.REGIONS; reg++) {
-      const col = reg % 4, row = Math.floor(reg / 4);
-      const x0 = BLOCK_X[col], x1 = BLOCK_X[col + 1];
-      const y0 = BLOCK_Y[row], y1 = BLOCK_Y[row + 1];
-      const w = x1 - x0, h = y1 - y0;
-      const blobs = CONTINENTS[reg];
-      let sx = 0, sy = 0, sw = 0;
-      for (const b of blobs) { sx += b[0] * b[4]; sy += b[1] * b[4]; sw += b[4]; }
-      regionAnchor[reg] = [(x0 + sx / sw * w) / WORLD_W * MAP_W, (y0 + sy / sw * h) / WORLD_H * MAP_H];
-      for (let y = y0; y < y1; y++) {
-        const v = (y - y0 + 0.5) / h;
-        for (let x = x0; x < x1; x++) {
-          const u = (x - x0 + 0.5) / w;
-          let f = 0;
-          for (const b of blobs) {
-            const dx = (u - b[0]) / b[2], dy = (v - b[1]) / b[3];
-            f += b[4] * Math.exp(-1.6 * (dx * dx + dy * dy));
-          }
-          f *= 0.93 + 0.09 * Math.sin(u * 19 + reg * 2.3) * Math.sin(v * 15 + reg * 1.7);
-          if (f < 0.34) continue;
-          const lx = Math.min(15, Math.floor(u * 16));
-          const ly = Math.min(ROW_CELLS[row] - 1, Math.floor(v * ROW_CELLS[row]));
-          const gx = col * 16 + lx, gy = ROW_START[row] + ly;
-          const p = y * WORLD_W + x;
-          mapCell[p] = gy * 64 + gx;
-          mapRegion[p] = reg;
-        }
-      }
+    const region = NF.WORLD.region, edge = NF.WORLD.edge;
+    const bbox = Array.from({ length: NF.REGIONS }, () => ({ x0: WORLD_W, y0: WORLD_H, x1: -1, y1: -1 }));
+    for (let y = 0; y < WORLD_H; y++) for (let x = 0; x < WORLD_W; x++) {
+      const reg = region[y * WORLD_W + x];
+      if (reg < 0) continue;
+      const bb = bbox[reg];
+      if (x < bb.x0) bb.x0 = x; if (x > bb.x1) bb.x1 = x;
+      if (y < bb.y0) bb.y0 = y; if (y > bb.y1) bb.y1 = y;
     }
-    for (let p = 0; p < mapCell.length; p++) {
-      if (mapCell[p] !== OCEAN) { landIdx.push(p); landSrc.push(mapCell[p]); }
+    for (let y = 0; y < WORLD_H; y++) for (let x = 0; x < WORLD_W; x++) {
+      const p = y * WORLD_W + x, reg = region[p];
+      if (reg < 0) continue;
+      const bb = bbox[reg], col = reg % 4, row = Math.floor(reg / 4);
+      const u = (x - bb.x0 + 0.5) / (bb.x1 - bb.x0 + 1);
+      const v = (y - bb.y0 + 0.5) / (bb.y1 - bb.y0 + 1);
+      const lx = Math.min(15, Math.floor(u * 16));
+      const ly = Math.min(ROW_CELLS[row] - 1, Math.floor(v * ROW_CELLS[row]));
+      const gx = col * 16 + lx, gy = ROW_START[row] + ly;
+      const cell = gy * 64 + gx;
+      mapRegion[p] = reg; mapCell[p] = cell;
+      landIdx.push(p); landSrc.push(cell);
     }
-    // 海岸线 + 地区边界（像素级描边，静态预计算）
     const edgeCtx = mapEdge.getContext("2d");
     const edgeImg = edgeCtx.createImageData(WORLD_W, WORLD_H);
-    for (let y = 0; y < WORLD_H; y++) for (let x = 0; x < WORLD_W; x++) {
-      const p = y * WORLD_W + x;
-      if (mapRegion[p] < 0) continue;
-      let coast = false, border = false;
-      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
-        const nx = x + dx, ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= WORLD_W || ny >= WORLD_H) { coast = true; continue; }
-        const q = ny * WORLD_W + nx;
-        if (mapRegion[q] < 0) coast = true;
-        else if (mapRegion[q] !== mapRegion[p]) border = true;
-      }
-      if (!coast && !border) continue;
+    for (let p = 0; p < edge.length; p++) {
+      const t = edge[p]; if (!t) continue;
       const i = p * 4;
-      if (coast) { edgeImg.data[i] = 168; edgeImg.data[i+1] = 214; edgeImg.data[i+2] = 205; edgeImg.data[i+3] = 150; }
-      else { edgeImg.data[i] = 9; edgeImg.data[i+1] = 26; edgeImg.data[i+2] = 30; edgeImg.data[i+3] = 130; }
+      if (t === 1) { edgeImg.data[i] = 176; edgeImg.data[i+1] = 220; edgeImg.data[i+2] = 210; edgeImg.data[i+3] = 205; }
+      else if (t === 3) { edgeImg.data[i] = 5; edgeImg.data[i+1] = 22; edgeImg.data[i+2] = 26; edgeImg.data[i+3] = 185; }
+      else { edgeImg.data[i] = 8; edgeImg.data[i+1] = 30; edgeImg.data[i+2] = 34; edgeImg.data[i+3] = 100; }
     }
     edgeCtx.putImageData(edgeImg, 0, 0);
-    // 事件高亮用地区蒙版
     for (let reg = 0; reg < NF.REGIONS; reg++) {
       const c = document.createElement("canvas"); c.width = WORLD_W; c.height = WORLD_H;
       const g = c.getContext("2d");
@@ -345,7 +292,7 @@
     const grad = g.createLinearGradient(0, 0, 0, 1080);
     grad.addColorStop(0, "#0a2a38"); grad.addColorStop(0.55, "#082330"); grad.addColorStop(1, "#061a24");
     g.fillStyle = grad; g.fillRect(0, 0, 1920, 1080);
-    g.strokeStyle = "rgba(120,180,190,0.10)"; g.lineWidth = 1.5;
+    g.strokeStyle = "rgba(120,180,190,0.09)"; g.lineWidth = 1.5;
     for (let k = 1; k < 6; k++) {
       const y = 1080 * k / 6;
       g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(520, y - 26, 1400, y + 26, 1920, y); g.stroke();
@@ -448,51 +395,60 @@
     pixels.putImageData(worldImg, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(oceanBg, 0, 0, VIEW_W, MAP_H);
-    ctx.drawImage(heat, 0, 0, MAP_W, MAP_H);
-    ctx.drawImage(mapEdge, 0, 0, MAP_W, MAP_H);
+    ctx.drawImage(heat, 0, WORLD_Y, WORLD_W, WORLD_H);
+    ctx.drawImage(mapEdge, 0, WORLD_Y, WORLD_W, WORLD_H);
     if (focusEvent && sim.tick >= focusEvent.until) focusEvent = null;
     if (focusEvent) {
       ctx.save(); ctx.globalAlpha = 0.30;
       for (const id of focusEvent.ids) {
         const remaining = focusEvent.timer ? sim.regions[id][focusEvent.timer] : 0;
-        if (!focusEvent.timer || remaining > 0) ctx.drawImage(regionMask[id], 0, 0, MAP_W, MAP_H);
+        if (!focusEvent.timer || remaining > 0) ctx.drawImage(regionMask[id], 0, WORLD_Y, WORLD_W, WORLD_H);
       }
       ctx.restore();
     }
-    // 真实港口/城镇标注（小字）：每个地区画 1 个港口 + 2 个城镇
+    // 真实港口/城镇标注（经纬度投影 + 防重叠：优先港口/主城镇，拥挤时跳过备用名）
     ctx.save();
     ctx.textAlign = "left";
+    const labelRects = sim.regions.map(reg => {
+      const [ax, ay] = regionAnchor[reg.id];
+      const lw = 90 + Math.max(0, reg.name.length - 2) * 11, lh = 24;
+      return [ax - lw/2 - 2, ay - lh/2 - 2, ax + lw/2 + 2, ay + lh/2 + 2];
+    });
+    const placed = [];
+    const fits = (x, y, w) => {
+      const r = [x, y - 10, x + w, y + 3];
+      if (r[0] < 2 || r[2] > MAP_W - 2 || r[1] < WORLD_Y + 2 || r[3] > WORLD_Y + WORLD_H - 2) return false;
+      for (const q of labelRects.concat(placed)) if (r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]) return false;
+      return true;
+    };
+    const cand = [];
     for (const reg of sim.regions) {
       const place = NF.REGION_PLACES[reg.id];
       if (!place) continue;
-      const [ax, ay] = regionAnchor[reg.id];
-      const col = reg.id % 4, row = Math.floor(reg.id / 4);
-      const bx = BLOCK_X[col], by = BLOCK_Y[row], bw = BLOCK_X[col+1]-bx, bh = BLOCK_Y[row+1]-by;
-      const blobs = CONTINENTS[reg.id];
-      const at = idx => {
-        const b = blobs[idx] || blobs[0];
-        return [(bx + b[0] * bw) / WORLD_W * MAP_W, (by + b[1] * bh) / WORLD_H * MAP_H];
-      };
-      const pts = blobs.map((_, i) => at(i));
-      // 以地区标签锚点为参照，把港口/城镇放在离标签较远的外缘 blob，避免被标签遮住
-      const atDistance = idx => {
-        const p = pts[idx];
-        return Math.hypot(p[0] - ax, p[1] - ay);
-      };
-      const sorted = pts.map((p, i) => i).sort((i, j) => atDistance(j) - atDistance(i));
-      const iPort = sorted[0], iCity = sorted[1] ?? sorted[0], iCity2 = sorted[2];
-      const marks = [
-        [pts[iCity], "•", place.city, "#dce9e2", "10px", 0],
-        [pts[iPort], "⚓", place.port, "#ffcf65", "bold 10px", 12]
-      ];
-      if (iCity2 !== undefined) marks.push([pts[iCity2], "•", place.cityAlt, "#c3d6d0", "10px", 0]);
-      for (const [[mx, my], icon, text, color, font, dy] of marks) {
-        const ty = my + 14 + dy;
-        ctx.font = font + " 'Microsoft YaHei'";
-        ctx.lineWidth = 2.4; ctx.strokeStyle = "#031419d9"; ctx.fillStyle = color;
-        ctx.strokeText(icon + " " + text, mx - 11, ty);
-        ctx.fillText(icon + " " + text, mx - 11, ty);
-      }
+      const pPort = NF.project(place.port.lon, place.port.lat);
+      const pPort2 = NF.project(place.portAlt.lon, place.portAlt.lat);
+      const pCity = NF.project(place.city.lon, place.city.lat);
+      const pCity2 = NF.project(place.cityAlt.lon, place.cityAlt.lat);
+      const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) > 16;
+      cand.push(
+        { p: pPort, icon: "⚓", text: place.port.name, color: "#ffcf65", font: "bold 10px", dy: -4, prio: 0 },
+        { p: pCity, icon: "•", text: place.city.name, color: "#e6f0e3", font: "10px", dy: far(pPort, pCity) ? -4 : 8, prio: 1 },
+        { p: pPort2, icon: "⚓", text: place.portAlt.name, color: "#d9b25c", font: "9px", dy: far(pPort, pPort2) ? -4 : 20, prio: 2 },
+        { p: pCity2, icon: "•", text: place.cityAlt.name, color: "#c3d6d0", font: "9px", dy: far(pPort, pCity2) ? -4 : 31, prio: 3 }
+      );
+    }
+    cand.sort((a, b) => a.prio - b.prio);
+    for (const m of cand) {
+      const tx = Math.min(MAP_W - 70, Math.max(4, m.p[0] + 6));
+      const ty = m.p[1] + m.dy;
+      const size = m.prio < 2 ? 10 : 9;
+      const w = (m.text.length + 2) * (size + 0.5) + 4;
+      if (!fits(tx, ty, w)) continue;
+      placed.push([tx, ty - 10, tx + w, ty + 3]);
+      ctx.font = m.font + " 'Microsoft YaHei'";
+      ctx.lineWidth = 2.4; ctx.strokeStyle = "#031419e0"; ctx.fillStyle = m.color;
+      ctx.strokeText(m.icon + " " + m.text, tx, ty);
+      ctx.fillText(m.icon + " " + m.text, tx, ty);
     }
     ctx.restore();
     for (const reg of sim.regions) {
@@ -500,7 +456,7 @@
       const remaining = focusEvent?.timer ? reg[focusEvent.timer] : 0;
       const hot = focusEvent?.ids.includes(reg.id) && (!focusEvent.timer || remaining > 0);
       const [status, color] = level(reg.stability, reg.collapsed);
-      const lw = 110 + Math.max(0, reg.name.length - 3) * 15, lh = 24;
+      const lw = 90 + Math.max(0, reg.name.length - 2) * 11, lh = 24;
       if (hot) {
         ctx.fillStyle = "#ffcf65";
         ctx.fillRect(ax - lw/2, ay - lh/2, lw, lh);
@@ -558,7 +514,7 @@
     }).join("");
   }
 
-  function showNews(region = "") {
+  function showNews(region = "", selectedItem = null) {
     const over = UI.sim.over;
     openModal(`<div class="newsHead"><h2>生态新闻</h2>
       <button id="newsBack">${over ? "返回结算" : "关闭"}</button></div>
@@ -566,14 +522,21 @@
         <option value="">全部地区</option>${NF.REGION_NAMES.map((n,i)=>`<option value="${i}">${n}</option>`).join("")}
       </select><span class="small" id="newsCount" role="status"></span></div>
       <div id="newsList" tabindex="0" aria-label="本局记录"></div>`);
-    $("newsBack").onclick = over ? showEnd : closeModal;
+    $("newsBack").onclick = over ? () => showEnd(selectedItem) : closeModal;
     const filter = $("newsRegion"), list = $("newsList");
     filter.value = String(region);
     filter.onchange = () => {
       const logs = filter.value === "" ? UI.log : UI.log.filter(n => n.regionIds.includes(+filter.value));
       $("newsCount").textContent = logs.length + " 条 · 最新在前";
       list.innerHTML = logs.length ? newsRows(logs) : "<p>该地区还没有记录。</p>";
-      list.scrollTop = 0;
+      // 同一天可能有多条新闻。用原记录定位，切换地区后重新计算位置。
+      const row = list.children[logs.indexOf(selectedItem)];
+      if (row) {
+        row.classList.add("newsTarget");
+        row.tabIndex = -1;
+        if (document.activeElement !== filter) row.focus({preventScroll:true});
+        row.scrollIntoView({block:"center"});
+      } else list.scrollTop = 0;
     };
     filter.onchange();
   }
@@ -692,9 +655,8 @@
       if (distance <= nearest) { hit = b; nearest = distance; }
     }
     if (!hit) {
-      if (x < 0 || x >= MAP_W) return;
-      const mx = Math.min(WORLD_W - 1, Math.max(0, Math.floor(x / MAP_W * WORLD_W)));
-      const my = Math.min(WORLD_H - 1, Math.max(0, Math.floor(y / MAP_H * WORLD_H)));
+      const mx = Math.floor(x), my = Math.floor(y - WORLD_Y);
+      if (mx < 0 || mx >= WORLD_W || my < 0 || my >= WORLD_H) return;
       const reg = mapRegion[my * WORLD_W + mx];
       if (reg >= 0) selectRegion(reg);
       return;
@@ -1192,14 +1154,38 @@
   }
 
   function highlights(log) {
-    // 按严重程度选每类最早的反应，再按发生顺序回看，避免连续限流挤掉首次崩溃。
+    // 新闻倒序保存。优先保留各类首次重大反应，有空位再补双人行动和港口事件。
     const first = new Map();
-    for (const n of log) if (n.reaction) first.set(n.reaction,n);
-    const key = ["collapse","cull","introduce","limit"].map(k=>first.get(k)).filter(Boolean).slice(0,3);
+    for (const n of log) {
+      if (n.reaction) first.set(n.reaction,n);
+      else if (n.text.startsWith("【VS】") && !n.text.includes("跳过")) first.set("vs",n);
+    }
+    const key = ["collapse","cull","introduce","limit","vs","port"].map(k=>first.get(k)).filter(Boolean).slice(0,3);
     return key.length ? key.sort((a,b)=>a.tick-b.tick) : log.slice(1,4).reverse();
   }
 
-  function showEnd() {
+  function scoreTable(a, b, timed) {
+    const fields = [["biomass","生物量"],["share","种群占比"],["stability","稳定度余量"],["resource","平均资源"]];
+    // 生物量分项可超过 55，平均稳定度超过 100% 时余量为负。所有条形共用一个零点和比例。
+    const values = fields.flatMap(([key]) => [a[key],b[key]]);
+    const low = Math.min(0,...values), high = Math.max(1,...values);
+    const scale = 100 / (high - low);
+    function meter(n) {
+      const left = (Math.min(n,0) - low) * scale;
+      return `<td><div class="meter"><div class="bar" aria-hidden="true">
+        <i style="left:${left}%;width:${Math.abs(n)*scale}%"></i></div><b>${fmt(n,1)}</b></div></td>`;
+    }
+    return `<table class="breakdown" style="--zero:${-low*scale}%">
+      <caption>稳定度余量和平均资源由 A/B 共用。${timed ? "分项按原值合计后取整，最高 100 分。" : "本局提前结束，得分仅供参考。"}</caption>
+      <thead><tr><th scope="col"><strong>${timed ? "最终得分" : "参考得分"}</strong></th>
+        <th scope="col"><strong class="mint">A　${a.total}</strong></th>
+        <th scope="col"><strong class="coral">B　${b.total}</strong></th></tr></thead>
+      <tbody>${fields.map(([key,label]) => `<tr data-field="${key}"><th scope="row">${label}</th>
+        ${meter(a[key])}${meter(b[key])}</tr>`).join("")}</tbody>
+    </table>`;
+  }
+
+  function showEnd(selectedItem = null) {
     const sim = UI.sim;
     if (!sim) return;
     renderMap(); renderPanel();
@@ -1209,24 +1195,27 @@
     const draw = sim.winner === "draw";
     const title = draw ? "平局" : UI.mode === "vs" ? "玩家 " + sim.winner + " 胜" : sim.winner === "A" ? "胜利" : "失败";
     const [method,reason] = outcome(sim,a,b);
-    const max = Math.max(1,a.biomass,b.biomass,a.share,b.share);
-    const meter = n => `<div class="meter"><div class="bar"><i style="width:${Math.max(0,n)/max*100}%"></i></div><b>${fmt(n,1)}</b></div>`;
+    const events = highlights(UI.log);
     const collapsed = sim.regions.filter(r=>r.collapsed).length;
     openModal(`<div class="result" data-winner="${sim.winner}">
-      <div class="newsHead"><h2>${title} · ${method}　<small>t${sim.tick}</small></h2><span>种子 ${sim.seed}</span></div>
+      <div class="newsHead"><h2>${title} · ${method}</h2><span>第 ${sim.tick} 天　·　种子 ${sim.seed}</span></div>
       <p id="endReason">${reason}</p>
-      <div class="breakdown"><strong>${timed ? "最终得分" : "参考得分"}</strong><strong class="mint">A　${a.total}</strong><strong class="coral">B　${b.total}</strong>
-        <span>生物量</span>${meter(a.biomass)}${meter(b.biomass)}
-        <span>种群占比</span>${meter(a.share)}${meter(b.share)}
-        <span>A/B 共用</span><span class="shared"><span>稳定度余量</span><b>${fmt(a.stability,1)}</b><span>平均资源</span><b>${fmt(a.resource,1)}</b></span>
+      ${scoreTable(a,b,timed)}
+      <div class="newsHead recap"><b>关键事件</b><span class="small">崩溃地区 ${collapsed} / ${NF.REGIONS}</span>
+        <button class="link" id="endNews">全部记录 · ${UI.log.length} 条 ↗</button></div>
+      <div class="highlights">${events.map(n =>
+        `<button class="endEvent ${n.reaction}" aria-label="查看第 ${n.tick} 天的记录　${escapeText(n.text)}">
+          <b>第 ${n.tick} 天</b><span>${escapeText(n.text.split(" → ")[0])}</span><span aria-hidden="true">↗</span>
+        </button>`).join("")}
       </div>
-      <div class="small">${timed ? "分项合计后取整，满分 100。" : "本局按提前终止条件判定，得分仅供参考。"}<span class="collapseCount">崩溃地区 ${collapsed} / ${NF.REGIONS}</span></div>
-      <div class="newsHead recap"><b>本局回顾</b><button class="link" id="endNews">全部记录 · ${UI.log.length} 条 ↗</button></div>
-      <div class="highlights">${newsRows(highlights(UI.log))}</div>
       <div class="row"><button class="primary" onclick="NFUI.again()">再来一局</button><button onclick="NFUI.home()">返回主菜单</button></div>
     </div>`);
     $("endNews").onclick = () => showNews();
-    dialog.scrollTop = 0;
+    dialog.querySelectorAll(".endEvent").forEach((button,i) => {
+      button.onclick = () => showNews("",events[i]);
+      if (events[i] === selectedItem) button.focus();
+    });
+    if (!selectedItem) dialog.scrollTop = 0;
   }
 
   UI.again = function () {

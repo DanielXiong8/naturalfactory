@@ -20,23 +20,23 @@
 
   NF.REGION_NAMES = [
     "北美洲", "欧洲", "北亚", "东亚",
-    "南美西部", "非洲", "南亚", "东南亚",
-    "南美东南部", "非洲南部", "南洋群岛", "大洋洲"
+    "西亚", "非洲", "南亚", "东南亚",
+    "南美洲", "非洲南部", "南洋群岛", "大洋洲"
   ];
-  // 每个地区的真实港口与城镇（用于地图标注与事件新闻）
+  // 每个地区的真实港口与城镇（含经纬度；用于地图标注与事件新闻）
   NF.REGION_PLACES = [
-    { port: "纽约港", portAlt: "洛杉矶港", city: "纽约", cityAlt: "洛杉矶" },
-    { port: "鹿特丹港", portAlt: "汉堡港", city: "伦敦", cityAlt: "巴黎" },
-    { port: "海参崴港", portAlt: "圣彼得堡港", city: "莫斯科", cityAlt: "新西伯利亚" },
-    { port: "上海港", portAlt: "东京港", city: "东京", cityAlt: "北京" },
-    { port: "利马港", portAlt: "瓦尔帕莱索港", city: "利马", cityAlt: "圣地亚哥" },
-    { port: "拉各斯港", portAlt: "亚历山大港", city: "开罗", cityAlt: "拉各斯" },
-    { port: "孟买港", portAlt: "科伦坡港", city: "孟买", cityAlt: "德里" },
-    { port: "新加坡港", portAlt: "曼谷港", city: "新加坡", cityAlt: "曼谷" },
-    { port: "桑托斯港", portAlt: "布宜诺斯艾利斯港", city: "圣保罗", cityAlt: "布宜诺斯艾利斯" },
-    { port: "开普敦港", portAlt: "德班港", city: "开普敦", cityAlt: "约翰内斯堡" },
-    { port: "雅加达港", portAlt: "马尼拉港", city: "雅加达", cityAlt: "马尼拉" },
-    { port: "悉尼港", portAlt: "墨尔本港", city: "悉尼", cityAlt: "墨尔本" }
+    { port: { name: "纽约港", lon: -74.0, lat: 40.7 }, portAlt: { name: "洛杉矶港", lon: -118.27, lat: 33.74 }, city: { name: "纽约", lon: -74.0, lat: 40.71 }, cityAlt: { name: "洛杉矶", lon: -118.24, lat: 34.05 } },
+    { port: { name: "鹿特丹港", lon: 4.14, lat: 51.95 }, portAlt: { name: "汉堡港", lon: 9.99, lat: 53.55 }, city: { name: "伦敦", lon: -0.12, lat: 51.5 }, cityAlt: { name: "巴黎", lon: 2.35, lat: 48.86 } },
+    { port: { name: "海参崴港", lon: 131.89, lat: 43.12 }, portAlt: { name: "圣彼得堡港", lon: 30.34, lat: 59.93 }, city: { name: "莫斯科", lon: 37.62, lat: 55.75 }, cityAlt: { name: "新西伯利亚", lon: 82.92, lat: 55.03 } },
+    { port: { name: "上海港", lon: 121.47, lat: 31.23 }, portAlt: { name: "东京港", lon: 139.77, lat: 35.65 }, city: { name: "东京", lon: 139.69, lat: 35.68 }, cityAlt: { name: "北京", lon: 116.4, lat: 39.9 } },
+    { port: { name: "迪拜港", lon: 55.27, lat: 25.2 }, portAlt: { name: "伊斯坦布尔港", lon: 28.98, lat: 41.0 }, city: { name: "迪拜", lon: 55.27, lat: 25.2 }, cityAlt: { name: "利雅得", lon: 46.72, lat: 24.69 } },
+    { port: { name: "拉各斯港", lon: 3.39, lat: 6.45 }, portAlt: { name: "亚历山大港", lon: 29.92, lat: 31.2 }, city: { name: "开罗", lon: 31.24, lat: 30.04 }, cityAlt: { name: "拉各斯", lon: 3.38, lat: 6.52 } },
+    { port: { name: "孟买港", lon: 72.84, lat: 18.95 }, portAlt: { name: "科伦坡港", lon: 79.85, lat: 6.93 }, city: { name: "孟买", lon: 72.88, lat: 19.08 }, cityAlt: { name: "德里", lon: 77.21, lat: 28.61 } },
+    { port: { name: "新加坡港", lon: 103.84, lat: 1.26 }, portAlt: { name: "曼谷港", lon: 100.5, lat: 13.7 }, city: { name: "新加坡", lon: 103.82, lat: 1.35 }, cityAlt: { name: "曼谷", lon: 100.5, lat: 13.76 } },
+    { port: { name: "桑托斯港", lon: -46.33, lat: -23.95 }, portAlt: { name: "布宜诺斯艾利斯港", lon: -58.37, lat: -34.6 }, city: { name: "圣保罗", lon: -46.63, lat: -23.55 }, cityAlt: { name: "布宜诺斯艾利斯", lon: -58.38, lat: -34.6 } },
+    { port: { name: "开普敦港", lon: 18.42, lat: -33.92 }, portAlt: { name: "德班港", lon: 31.02, lat: -29.86 }, city: { name: "开普敦", lon: 18.42, lat: -33.92 }, cityAlt: { name: "约翰内斯堡", lon: 28.05, lat: -26.2 } },
+    { port: { name: "雅加达港", lon: 106.85, lat: -6.1 }, portAlt: { name: "马尼拉港", lon: 120.98, lat: 14.6 }, city: { name: "雅加达", lon: 106.85, lat: -6.21 }, cityAlt: { name: "马尼拉", lon: 120.98, lat: 14.6 } },
+    { port: { name: "悉尼港", lon: 151.21, lat: -33.86 }, portAlt: { name: "墨尔本港", lon: 144.93, lat: -37.84 }, city: { name: "悉尼", lon: 151.21, lat: -33.87 }, cityAlt: { name: "墨尔本", lon: 144.96, lat: -37.81 } }
   ];
   NF.CLIMATES = [
     "cold", "cold", "temperate", "humid",
@@ -171,8 +171,8 @@
         name: NF.REGION_NAMES[id],
         regionName: NF.REGION_NAMES[id],
         climate: NF.CLIMATES[id],
-        portName: place.port,
-        city: place.city,
+        portName: place.port.name,
+        city: place.city.name,
         x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1,
         stability: 0,
         collapsed: false,
