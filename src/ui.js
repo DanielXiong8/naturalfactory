@@ -56,6 +56,10 @@
   }
   window.closeModal = closeModal;
   dialog.addEventListener("keydown", event => {
+    // 连按确认键不能替下一位玩家接手，或跳过结果。
+    if (event.repeat && (event.key === "Enter" || event.key === " ") && dialog.querySelector(".vsSteps")) {
+      event.preventDefault();
+    }
     if (event.key === "Escape" && (UI.vsSide || UI.sim?.over)) {
       event.preventDefault();
       if ($("newsBack")) showEnd();
@@ -212,12 +216,7 @@
     if (!sim) return;
     renderPanel();
     if (sim.over) { showEnd(); return; }
-    if (UI.mode === "vs" && sim.tick % 40 === 0 && sim.tick !== UI.lastVSTick) {
-      UI.lastVSTick = sim.tick;
-      sim.paused = true;
-      UI.vsSide = "A";
-      showVSAction();
-    }
+    if (UI.mode === "vs") startVSRound();
   }
 
   // ---------- map ----------
@@ -373,7 +372,7 @@
     UI.log = UI.sim.news;
     UI.collected = false;
     $("hint").disabled = !!UI.trial;
-    UI.feedback = "";
+    UI.vsRound = null;
     setLayer("all");
     $("btnEvolve").disabled = UI.mode === "vs";
     $("btnEvolve").title = UI.mode === "vs" ? "在各自的行动窗口进化" : "打开物种 A 的进化树";
@@ -965,13 +964,39 @@
   $("btnChart").addEventListener("click", openChart);
 
   // ---------- VS ----------
+  const turnInterval = 40;
   const moves = {
-    theft: ["偷取",8,"先付 8 EP，再从对手处取回至多 8 EP。"],
-    gift: ["赠送 / 合作",5,"给对手 5 EP，合作计数加 1。"],
-    poison: ["投毒",10,"削弱对方最密集地区，己方起点稳定度增加 5 个百分点。"],
-    protect: ["保护",6,"所有地区稳定度降低 15 个百分点，下限为零。"],
-    skip: ["跳过",0,"本轮不消耗 EP。"]
+    theft: ["偷取",8,"先付费，再从对手处取回至多 8 EP。"],
+    gift: ["赠送 / 合作",5,"对手收到 5 EP，合作次数加 1。"],
+    poison: ["投毒",10,"削弱对方最密集地区。该区和己方起点的稳定度会上升。"],
+    protect: ["保护",6,"所有地区的稳定度降低 15 个百分点，最低降至 0。"],
+    skip: ["跳过",0,"保留现有 EP，放弃本次行动。"]
   };
+  function startVSRound(preselect) {
+    const sim = UI.sim;
+    if (!sim.tick || sim.tick % turnInterval || sim.tick === UI.lastVSTick || sim.over) return;
+    UI.lastVSTick = sim.tick;
+    sim.paused = true;
+    UI.vsSide = "A";
+    // 进化和交接不能覆盖轮初快照。B 的进化从 A 行动后的余额算起。
+    UI.vsRound = {
+      A: {ep:sim.epA, score:NF.score(sim,"A")},
+      B: {ep:sim.epB, score:NF.score(sim,"B")},
+      beforeEvolve: sim.epA
+    };
+    showVSAction(preselect);
+  }
+
+  function vsSteps(stage) {
+    const sim = UI.sim;
+    const labels = ["A 选卡","交接","B 选卡","结果"];
+    return `<header class="vsSteps">
+      <b>第 ${sim.tick / turnInterval} 轮 · t${sim.tick}</b>
+      <ol aria-label="本轮进度">${labels.map((label,i) =>
+        `<li ${i===stage ? 'aria-current="step"' : ""}>${label}</li>`).join("")}</ol>
+    </header>`;
+  }
+
   function showVSAction(preselect = null) {
     const sim = UI.sim, side = UI.vsSide, ep = evoEP(side);
     if (!side) return;
@@ -980,17 +1005,20 @@
       `<button class="choice" data-action="${id}" aria-pressed="false" ${ep < cost ? "disabled" : ""}>
         <span class="who">${name}<span class="gold">${cost} EP</span></span>
         <span class="meta">${ep < cost ? "还差 "+(cost-ep)+" EP · " : ""}${desc}</span></button>`).join("");
-    openModal(`<h2>玩家 ${side} 的回合　<span class="gold">${ep} EP</span></h2>
-      <p>第 ${Math.floor(sim.tick/40)} 轮 · t${sim.tick}　当前得分　A ${NF.score(sim,"A")} / B ${NF.score(sim,"B")}</p>
-      <div class="small">${side === "A" ? "A 确认后交给 B，双方行动后公开结果。" : "B 确认后公开本轮结果。"}进化立即生效。</div>
+    openModal(`<section class="vsTurn" data-side="${side}">
+      ${vsSteps(side === "A" ? 0 : 2)}
+      <div class="newsHead"><h2>玩家 ${side} 的回合　<span class="gold">${ep} EP</span></h2>
+        <span>当前得分　<b class="mint">A ${NF.score(sim,"A")}</b> / <b class="coral">B ${NF.score(sim,"B")}</b></span></div>
+      <p class="small">${side === "A" ? "请 B 暂时移开视线。A 确认后交接。" : "B 确认后，两人一起查看结果。"}进化立即生效。</p>
       <div class="actions">${cards}<button onclick="NFUI.vsEvolve()">打开进化树（${side}）↗</button></div>
-      <p class="small" id="vsSummary" aria-live="polite">选择一张行动卡，确认前可更换。交接时请另一位玩家移开视线。</p>
-      <button class="primary" id="confirmMove" disabled>确认行动</button>`, true);
+      <footer class="vsFooter"><span id="vsSummary" aria-live="polite">选择一张行动卡，确认前可以更换。</span>
+        <button class="primary" id="confirmMove" aria-describedby="vsSummary" disabled>确认行动</button></footer>
+      </section>`, true);
     dialog.querySelectorAll(".choice").forEach(card => card.onclick = () => {
       UI.choice = card.dataset.action;
       const [name,cost] = moves[UI.choice];
       dialog.querySelectorAll(".choice").forEach(b => b.setAttribute("aria-pressed",b === card));
-      const balance = UI.choice === "theft" ? "先付 8，再取回至多 8 EP" : "本次行动后剩 "+(ep-cost)+" EP";
+      const balance = UI.choice === "theft" ? `先付 ${cost} EP，预计剩 ${ep-cost}–${ep} EP` : `余额 ${ep} → ${ep-cost} EP`;
       $("vsSummary").textContent = name+" · "+balance+"。确认后不能撤销。";
       $("confirmMove").disabled = false;
     });
@@ -1003,7 +1031,11 @@
     }
   }
 
-  UI.vsEvolve = function () { UI.evoReturnVS = true; openEvolve(UI.vsSide); };
+  UI.vsEvolve = function () {
+    if (!UI.vsSide || !$("confirmMove")) return;
+    UI.evoReturnVS = true;
+    openEvolve(UI.vsSide);
+  };
   UI.vsAction = function (action) {
     const sim = UI.sim, side = UI.vsSide;
     if (!side || !Object.hasOwn(moves, action) || action !== UI.choice || !$("confirmMove") || $("confirmMove").disabled) return;
@@ -1036,7 +1068,7 @@
         if (v > bestV) { bestV = v; best = reg.id; }
       }
       NF.applyPoison(sim, opp, [best], 0.55);
-      detail = `${opp} 在${sim.regions[best].name}的生物量减少 13.75%，己方起点稳定度增加 5 个百分点`;
+      detail = `${opp} 在${sim.regions[best].name}的生物量减少 13.75%。该区和己方起点的稳定度分别上升至多 16.5 和 5 个百分点`;
       const home = sim.regions[side === "A" ? sim.startRegion : (sim.startRegionB ?? sim.startRegion)];
       home.stability = NF.clamp(home.stability + 0.05, 0, 1.2);
       NF.pushNews(sim, "【VS】" + side + " 在" + sim.regions[best].name + "对 " + opp + " 投毒。", [best]);
@@ -1047,28 +1079,44 @@
     } else {
       NF.pushNews(sim, "【VS】" + side + " 跳过了行动。");
     }
+    const before = UI.vsRound.beforeEvolve;
+    const evolution = before === ep ? "" : `进化树余额 ${before} → ${ep} EP。`;
     const result = `<div class="entry vsReceipt"><div class="newsHead">
       <b class="${side === "A" ? "mint" : "coral"}">${side} · ${moves[action][0]}</b>
       <span>行动时 EP　${ep} → ${evoEP(side)}</span></div>
-      <div class="small">${detail}</div></div>`;
+      <div class="small">${evolution}${detail}</div></div>`;
     UI.choice = null;
     if (side === "A") {
-      UI.feedback = result;
+      UI.vsRound.receiptA = result;
+      UI.vsRound.beforeEvolve = sim.epB;
       UI.vsSide = "B";
-      $("toast").classList.remove("show");
-      openModal(`<h2>交接屏 · 第 ${sim.tick/40} 轮</h2><p>玩家 A 的行动已保存。请把电脑交给玩家 B。</p>
-        <div class="row"><button class="primary" onclick="NFUI.vsHandoff()">我是 B，继续</button></div>`, true);
+      openModal(`${vsSteps(1)}<section class="vsPass"><h2>请把电脑交给玩家 B</h2>
+        <p>玩家 A 已确认。请 A 移开视线，由 B 接手。</p>
+        <button class="primary" id="vsHandoff">我是 B，继续</button></section>`, true);
+      $("vsHandoff").onclick = UI.vsHandoff;
     } else {
       UI.vsSide = null;
-      openModal(`<h2>第 ${sim.tick/40} 轮 · 行动结果</h2>${UI.feedback}${result}
-        <p class="small">当前余额　A ${sim.epA} EP / B ${sim.epB} EP　·　当前得分　A ${NF.score(sim,"A")} / B ${NF.score(sim,"B")}</p>
-        <button class="primary" onclick="closeModal()">继续模拟</button>`);
+      const rows = ["A","B"].map(player => {
+        const start = UI.vsRound[player];
+        return `<tr><th scope="row" class="${player === "A" ? "mint" : "coral"}">${player}</th>
+          <td>${start.ep} → <b>${evoEP(player)}</b></td>
+          <td>${start.score} → <b>${NF.score(sim,player)}</b></td></tr>`;
+      }).join("");
+      const next = sim.tick + turnInterval;
+      openModal(`${vsSteps(3)}<h2>本轮行动结果</h2>${UI.vsRound.receiptA}${result}
+        <table class="vsTotals" aria-label="本轮开始到双方确认后的变化">
+          <thead><tr><th>玩家</th><th>EP 余额</th><th>得分</th></tr></thead><tbody>${rows}</tbody>
+        </table>
+        <p class="small">轮初 → 轮末，含进化和转账。EP 不计分。</p>
+        <footer class="vsFooter"><span>${next < sim.maxTicks ? "下一轮 · t"+next+" 由 A 先行动" : "行动轮已结束 · 最迟 t"+sim.maxTicks+" 结算"}</span>
+          <button class="primary" onclick="closeModal()">继续模拟</button></footer>`);
+      UI.vsRound = null;
       sim.paused = false;
       $("btnPause").textContent = "暂停";
     }
     renderPanel();
   };
-  UI.vsHandoff = function () { if (UI.vsSide === "B") showVSAction(); };
+  UI.vsHandoff = function () { if (UI.vsSide === "B" && $("vsHandoff")) showVSAction(); };
 
   // ---------- end ----------
   function outcome(sim, a, b) {
@@ -1196,10 +1244,7 @@
     resetView();
     renderMap(); renderPanel();
     if (!sim.over && q.get("modal") === "vs") {
-      UI.vsSide = "A"; sim.paused = true;
-      setTimeout(() => {
-        showVSAction(q.get("act"));
-      }, 80);
+      startVSRound(q.get("act"));
     }
     if (sim.over) setTimeout(showEnd, 50);
   }

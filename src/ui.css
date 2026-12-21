@@ -223,7 +223,39 @@ dialog.evolve .node.evolved{border-color:var(--mint);background:linear-gradient(
 dialog.evolve .node.evolved .tierHex{background:#1e5a4b;color:#dffff2}
 dialog.evolve .node.locked{background:#122a2d}
 dialog.evolve .treeHint{margin:.15rem 0 .6rem;padding:.42rem .72rem;min-height:2.2rem;display:flex;align-items:center;border:1px solid #2d4b4f;border-left:.22rem solid var(--mint);border-radius:.5rem;background:#082024;font-size:.9rem}
+.vsSteps,.vsFooter{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;font-size:.93rem}
+.vsSteps{margin-bottom:1rem;color:var(--muted)}
+.vsSteps b{color:var(--muted)}
+.vsSteps ol{display:flex;list-style:none;gap:.3rem;margin:0;padding:0;flex:1;max-width:25rem}
+.vsSteps li{flex:1;text-align:center;padding:.28rem .1rem;white-space:nowrap;border-bottom:.16rem solid var(--line)}
+.vsSteps li[aria-current]{color:var(--gold);border-color:currentColor;font-weight:bold}
+.vsTurn{--player:var(--mint)}
+.vsTurn[data-side="B"]{--player:var(--coral)}
+#modal .vsTurn h2{color:var(--player)}
+.vsTurn .choice[aria-pressed=true]{border-color:var(--player);box-shadow:inset .24rem 0 var(--player)}
+.vsTurn[data-side="B"] .choice[aria-pressed=true]{background:#462e29}
+.vsTurn .choice:disabled{opacity:1;background:#10292b;border-style:dashed}
+.vsTurn .choice:disabled .who,.vsTurn .choice:disabled .gold{color:var(--muted)}
+.vsTurn .choice .meta{margin-bottom:0}
+.vsFooter{border-top:1px solid var(--line);padding-top:.9rem;margin-top:.9rem}
+.vsFooter span{flex:1;min-width:14rem}
+.vsFooter button{font-size:1rem;padding:.6rem 1.15rem}
+.vsPass{text-align:center;padding:1.4rem 0 2rem}
+#modal .vsPass h2{color:var(--coral)}
+.vsPass button{margin-top:1rem;padding:.65rem 2rem}
+.vsReceipt .small{margin-top:.25rem}
+.vsTotals{border-collapse:collapse;width:100%;text-align:center;margin-top:.9rem}
+.vsTotals td,.vsTotals th{padding:.28rem .35rem;border-bottom:1px solid var(--line)}
+.vsTotals thead{background:#0b2326;color:var(--muted);font-size:.9rem}
+.vsTotals td{color:var(--muted)}
+.vsTotals td b{font-size:1.1rem}
 @media (max-width:730px) and (orientation:portrait){
+  .vsSteps{gap:.3rem;margin-bottom:.65rem}
+  .vsSteps ol,.vsFooter button{flex-basis:100%}
+  .vsTurn .actions{gap:.45rem}
+  .vsTurn .choice{padding:.48rem .75rem}
+  .vsFooter{position:sticky;bottom:0;background:var(--paper);padding:.65rem 0}
+  .vsTurn .actions button{scroll-margin-bottom:8rem}
   :root{font-size:3.65vw}
   body{height:auto}
   body{display:block}
