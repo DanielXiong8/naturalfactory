@@ -169,6 +169,8 @@
       endReason: null,
       bStartRevealed: (opts.mode || "single") !== "vs",
       abilityCd: { burst: 0, pulse: 0, suppress: 0 },
+      abilityLog: [],
+      evoLog: [],
       research: 0,
       researchMilestone: 0,
       over: false,
@@ -791,6 +793,7 @@
     sim.epA -= def.cost;
     sim.abilityCd[key] = def.cooldown;
     const reg = sim.regions[regionId];
+    sim.abilityLog.push({ tick: sim.tick, key, name: def.name, regionId, regionName: reg.name, cost: def.cost });
     if (key === "burst") {
       let added = 0;
       for (const i of NF.regionCells(regionId)) {

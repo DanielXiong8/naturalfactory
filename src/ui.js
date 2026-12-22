@@ -1322,15 +1322,25 @@
           <b>第 ${n.tick} 天</b><span>${escapeText(n.text.replace(/^【[^】]+】/, ""))}</span><span aria-hidden="true">↗</span>
         </button>`).join("")}
       </div>
-      <div class="row"><button class="primary" onclick="NFUI.again()">再来一局</button><button onclick="NFUI.home()">返回主菜单</button></div>
+      <div class="row"><button class="primary" id="endReport" onclick="NFUI.showReport()">赛后分析报告</button><button onclick="NFUI.again()">再来一局</button><button onclick="NFUI.home()">返回主菜单</button></div>
     </div>`);
     $("endNews").onclick = () => showNews();
+    $("endReport").onclick = showReport;
     dialog.querySelectorAll(".endEvent").forEach((button,i) => {
       button.onclick = () => showNews("",events[i]);
       if (events[i] === selectedItem) button.focus();
     });
     if (!selectedItem) dialog.scrollTop = 0;
   }
+
+  function showReport() {
+    const sim = UI.sim;
+    if (!sim || !NF.buildReport) return;
+    openModal(NF.buildReport(sim, { log: UI.log }));
+    dialog.scrollTop = 0;
+  }
+  UI.showReport = showReport;
+  UI.backToEnd = () => showEnd();
 
   UI.again = function () {
     const mode = UI.mode; UI.home(); showSetup(mode);

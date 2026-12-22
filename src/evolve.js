@@ -98,6 +98,7 @@
     ev.add(id);
     if (side === "A") sim.epA -= chk.cost; else sim.epB -= chk.cost;
     NF.recalc(sim, side);
+    if (sim.evoLog) sim.evoLog.push({ tick: sim.tick, side, nodeId: id, action: "evolve", name: NF.NODE_BY_ID[id].name, cost: chk.cost });
     if (!silent && side === "A") {
       const n = NF.NODE_BY_ID[id];
       NF.pushNews(sim, "【进化】物种 A 进化出了「" + n.name + "」：" + n.desc + "。");
@@ -114,6 +115,7 @@
     const refund = Math.floor((node.cost + Math.max(0, ev.size)) * 0.5);
     if (side === "A") sim.epA += refund; else sim.epB += refund;
     NF.recalc(sim, side);
+    if (sim.evoLog) sim.evoLog.push({ tick: sim.tick, side, nodeId: id, action: "devolve", name: node.name, refund });
     if (side === "A") NF.pushNews(sim, "【退化】物种 A 退化了「" + node.name + "」，返还 " + refund + " 点进化点（EP）。");
     return { ok: true, refund };
   };
